@@ -96,7 +96,7 @@ class SoundEngine {
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(gain, now + 0.006);
+    env.gain.linearRampToValueAtTime(gain, now + 0.003);
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     src.connect(filter);
@@ -137,32 +137,37 @@ class SoundEngine {
   playShuffle() {
     const ctx = this._readyCtx();
     if (!ctx) return;
-    // Crisp riffle flaps like a real deck
-    const flaps = 7;
+    // Ultra-crisp rapid riffle cascade like a real casino deck
+    const flaps = 14;
     for (let i = 0; i < flaps; i++) {
       this._noise(ctx, {
-        delay: i * 0.055,
-        duration: 0.05,
-        freq: 1400 + i * 190,
-        q: 1.8,
-        gain: 0.12,
+        delay: i * 0.028,
+        duration: 0.026,
+        freq: 2600 + (i % 3) * 650 + i * 90,
+        q: 2.6,
+        gain: 0.16,
       });
     }
-    this._noise(ctx, { delay: 0.44, duration: 0.07, freq: 900, q: 1.0, gain: 0.16, type: "lowpass" });
+    // Tight bridge snap at the end
+    this._noise(ctx, { delay: 0.42, duration: 0.045, freq: 1800, q: 1.4, gain: 0.2 });
+    this._tone(ctx, { delay: 0.42, freq: 190, endFreq: 75, duration: 0.06, type: "sine", gain: 0.12, attack: 0.003 });
   }
 
   playDeal() {
     const ctx = this._readyCtx();
     if (!ctx) return;
-    this._noise(ctx, { duration: 0.065, freq: 2400, q: 1.1, gain: 0.09, type: "highpass" });
+    // Sharp individual card flick
+    this._noise(ctx, { duration: 0.042, freq: 3400, q: 1.8, gain: 0.15, type: "highpass" });
+    this._tone(ctx, { freq: 240, endFreq: 95, duration: 0.035, type: "sine", gain: 0.06, attack: 0.002 });
   }
 
   playCardPlace() {
     const ctx = this._readyCtx();
     if (!ctx) return;
-    // Warm felt thud + subtle paper snap
-    this._tone(ctx, { freq: 170, endFreq: 58, duration: 0.085, type: "sine", gain: 0.18, attack: 0.004 });
-    this._noise(ctx, { duration: 0.055, freq: 1900, q: 1.3, gain: 0.11 });
+    // Crisp card-shuffle slide onto the rug + soft padded thud
+    this._noise(ctx, { delay: 0, duration: 0.032, freq: 3200, q: 2.2, gain: 0.14 });
+    this._noise(ctx, { delay: 0.028, duration: 0.042, freq: 2100, q: 1.5, gain: 0.12 });
+    this._tone(ctx, { delay: 0.012, freq: 150, endFreq: 52, duration: 0.08, type: "sine", gain: 0.2, attack: 0.003 });
   }
 
   playTrumpDeclared() {
@@ -185,10 +190,12 @@ class SoundEngine {
   playBoresh() {
     const ctx = this._readyCtx();
     if (!ctx) return;
-    // Sharp punchy accent when cutting with trump!
-    this._tone(ctx, { freq: 220, endFreq: 95, duration: 0.24, type: "sawtooth", gain: 0.085, attack: 0.008 });
-    this._tone(ctx, { delay: 0.06, freq: 587.33, duration: 0.36, type: "triangle", gain: 0.11, attack: 0.01 });
-    this._tone(ctx, { delay: 0.14, freq: 880, duration: 0.42, type: "sine", gain: 0.09, attack: 0.01 });
+    // Heavy dramatic cut sound when a trump/color card cuts another card!
+    this._noise(ctx, { delay: 0, duration: 0.05, freq: 3800, q: 2.0, gain: 0.24, type: "highpass" }); // sharp whip snap
+    this._tone(ctx, { delay: 0, freq: 220, endFreq: 48, duration: 0.24, type: "triangle", gain: 0.28, attack: 0.004 }); // deep table slam
+    this._tone(ctx, { delay: 0.04, freq: 587.33, duration: 0.32, type: "triangle", gain: 0.14, attack: 0.008 }); // D5 hit
+    this._tone(ctx, { delay: 0.1, freq: 880, duration: 0.38, type: "triangle", gain: 0.12, attack: 0.008 }); // A5 ring
+    this._tone(ctx, { delay: 0.16, freq: 1174.66, duration: 0.48, type: "sine", gain: 0.11, attack: 0.01 }); // D6 royal chime
   }
 
   playTrickWin(isMyTeam) {
