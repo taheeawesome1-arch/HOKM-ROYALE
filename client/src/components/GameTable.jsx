@@ -119,7 +119,7 @@ function GameTable({
     }
   }, [game.phase, game.handNumber]);
 
-  // Detect newly dealt cards & animate only those cards flying into your hand
+  // useEffect & animate only those cards flying into your hand
   useEffect(() => {
     const currentIds = new Set(myHand.map((c) => c.id));
     const prevIds = prevHandIdsRef.current;
