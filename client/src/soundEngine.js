@@ -1,0 +1,251 @@
+// Pure Web Audio API sound engine — zero external MP3 files needed!
+const MUTE_KEY = "hokm_muted";
+
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = this._readMuted();
+    this.noiseBuffer = null;
+  }
+
+  _readMuted() {
+    try {
+      return localStorage.getItem(MUTE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  isMuted() {
+    return this.muted;
+  }
+
+  setMuted(value) {
+    this.muted = Boolean(value);
+    try {
+      localStorage.setItem(MUTE_KEY, String(this.muted));
+    } catch {
+      // Ignore storage restrictions
+    }
+    return this.muted;
+  }
+
+  toggleMute() {
+    const next = this.setMuted(!this.muted);
+    if (!next) {
+      this.unlock();
+      this.playClick();
+    }
+    return next;
+  }
+
+  _getCtx() {
+    if (typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+    }
+    return this.ctx;
+  }
+
+  unlock() {
+    try {
+      const ctx = this._getCtx();
+      if (ctx && ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  _readyCtx() {
+    if (this.muted) return null;
+    const ctx = this._getCtx();
+    if (!ctx) return null;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  _getNoiseBuffer(ctx) {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const sampleRate = ctx.sampleRate;
+    const buffer = ctx.createBuffer(1, sampleRate * 0.5, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  _noise(ctx, { delay = 0, duration = 0.08, freq = 1800, q = 1.2, gain = 0.14, type = "bandpass" }) {
+    const now = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this._getNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.setValueAtTime(freq, now);
+    filter.Q.setValueAtTime(q, now);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(gain, now + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(ctx.destination);
+
+    src.start(now);
+    src.stop(now + duration + 0.02);
+  }
+
+  _tone(ctx, { delay = 0, duration = 0.22, freq = 440, endFreq = null, type = "triangle", gain = 0.1, attack = 0.01 }) {
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(gain, now + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(env);
+    env.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.03);
+  }
+
+  playClick() {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    this._tone(ctx, { freq: 620, endFreq: 380, duration: 0.055, type: "sine", gain: 0.07, attack: 0.004 });
+  }
+
+  playShuffle() {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    // Crisp riffle flaps like a real deck
+    const flaps = 7;
+    for (let i = 0; i < flaps; i++) {
+      this._noise(ctx, {
+        delay: i * 0.055,
+        duration: 0.05,
+        freq: 1400 + i * 190,
+        q: 1.8,
+        gain: 0.12,
+      });
+    }
+    this._noise(ctx, { delay: 0.44, duration: 0.07, freq: 900, q: 1.0, gain: 0.16, type: "lowpass" });
+  }
+
+  playDeal() {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    this._noise(ctx, { duration: 0.065, freq: 2400, q: 1.1, gain: 0.09, type: "highpass" });
+  }
+
+  playCardPlace() {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    // Warm felt thud + subtle paper snap
+    this._tone(ctx, { freq: 170, endFreq: 58, duration: 0.085, type: "sine", gain: 0.18, attack: 0.004 });
+    this._noise(ctx, { duration: 0.055, freq: 1900, q: 1.3, gain: 0.11 });
+  }
+
+  playTrumpDeclared() {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    // Royal major chord swell
+    const chord = [293.66, 369.99, 440, 587.33]; // D4, F#4, A4, D5
+    chord.forEach((f, idx) => {
+      this._tone(ctx, {
+        delay: idx * 0.045,
+        duration: 0.95,
+        freq: f,
+        type: idx === 3 ? "sine" : "triangle",
+        gain: 0.065,
+        attack: 0.06,
+      });
+    });
+  }
+
+  playBoresh() {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    // Sharp punchy accent when cutting with trump!
+    this._tone(ctx, { freq: 220, endFreq: 95, duration: 0.24, type: "sawtooth", gain: 0.085, attack: 0.008 });
+    this._tone(ctx, { delay: 0.06, freq: 587.33, duration: 0.36, type: "triangle", gain: 0.11, attack: 0.01 });
+    this._tone(ctx, { delay: 0.14, freq: 880, duration: 0.42, type: "sine", gain: 0.09, attack: 0.01 });
+  }
+
+  playTrickWin(isMyTeam) {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    if (isMyTeam) {
+      this._tone(ctx, { delay: 0, freq: 523.25, duration: 0.18, type: "triangle", gain: 0.09 });
+      this._tone(ctx, { delay: 0.09, freq: 659.25, duration: 0.22, type: "triangle", gain: 0.09 });
+      this._tone(ctx, { delay: 0.18, freq: 783.99, duration: 0.3, type: "sine", gain: 0.095 });
+    } else {
+      this._tone(ctx, { delay: 0, freq: 392, duration: 0.16, type: "sine", gain: 0.06 });
+      this._tone(ctx, { delay: 0.11, freq: 329.63, duration: 0.24, type: "sine", gain: 0.055 });
+    }
+  }
+
+  playHandWin(isMyTeam) {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    const notes = isMyTeam ? [392, 523.25, 659.25, 783.99] : [349.23, 329.63, 293.66];
+    notes.forEach((f, idx) => {
+      this._tone(ctx, {
+        delay: idx * 0.11,
+        duration: idx === notes.length - 1 ? 0.6 : 0.22,
+        freq: f,
+        type: "triangle",
+        gain: isMyTeam ? 0.095 : 0.065,
+      });
+    });
+  }
+
+  playGameVictory(isMyTeam) {
+    const ctx = this._readyCtx();
+    if (!ctx) return;
+    if (isMyTeam) {
+      const fanfare = [523.25, 659.25, 783.99, 987.77, 1046.5];
+      fanfare.forEach((f, idx) => {
+        this._tone(ctx, {
+          delay: idx * 0.12,
+          duration: idx === fanfare.length - 1 ? 1.15 : 0.32,
+          freq: f,
+          type: idx % 2 === 0 ? "triangle" : "sine",
+          gain: 0.1,
+          attack: 0.015,
+        });
+      });
+    } else {
+      [392, 349.23, 329.63, 261.63].forEach((f, idx) => {
+        this._tone(ctx, {
+          delay: idx * 0.14,
+          duration: 0.45,
+          freq: f,
+          type: "sine",
+          gain: 0.065,
+        });
+      });
+    }
+  }
+}
+
+export const soundEngine = new SoundEngine();
