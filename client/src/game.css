@@ -178,21 +178,23 @@
   padding: 20px 24px;
   /* Rich Crimson & Gold Woven Persian/Kashmiri Rug */
   background:
-    radial-gradient(ellipse at center, #7f1d1d 0%, #58111a 52%, #2e080e 100%),
-    repeating-linear-gradient(
-      45deg,
-      rgba(212, 175, 55, 0.08) 0px,
-      rgba(212, 175, 55, 0.08) 2px,
-      transparent 2px,
-      transparent 16px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(212, 175, 55, 0.08) 0px,
-      rgba(212, 175, 55, 0.08) 2px,
-      transparent 2px,
-      transparent 16px
-    );
+    linear-gradient(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.22)),
+    url('/rug.jpg') center / cover no-repeat;
+   
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
   /* Triple woven rug border: gold trim, dark navy inner frame, crimson outer */
   border: 6px solid #101f36;
   outline: 3px solid #d4af37;
