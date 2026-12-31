@@ -361,7 +361,7 @@ function App() {
       <main className="main-area">
         {!room ? (
           <section className="glass-panel lobby-entry">
-            <h2>Enter the Table</h2>
+           <h2>WELCOME GAMBLERS OF MAJEED BAGH</h2> 
             <p className="subtitle">
               Pick your name and emblem, then create a private room or join friends.
             </p>

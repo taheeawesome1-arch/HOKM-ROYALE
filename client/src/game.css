@@ -174,14 +174,35 @@
   width: 100%;
   min-height: 440px;
   flex: 1;
-  border-radius: 44px;
-  padding: 18px 20px;
-  background: radial-gradient(ellipse at center, #116244 0%, #0b412e 55%, #052218 100%);
-  border: 4px solid rgba(212, 175, 55, 0.72);
+  border-radius: 20px;
+  padding: 20px 24px;
+  /* Rich Crimson & Gold Woven Persian/Kashmiri Rug */
+  background:
+    radial-gradient(ellipse at center, #7f1d1d 0%, #58111a 52%, #2e080e 100%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(212, 175, 55, 0.08) 0px,
+      rgba(212, 175, 55, 0.08) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(212, 175, 55, 0.08) 0px,
+      rgba(212, 175, 55, 0.08) 2px,
+      transparent 2px,
+      transparent 16px
+    );
+  /* Triple woven rug border: gold trim, dark navy inner frame, crimson outer */
+  border: 6px solid #101f36;
+  outline: 3px solid #d4af37;
+  outline-offset: -12px;
   box-shadow:
-    inset 0 0 95px rgba(0, 0, 0, 0.58),
-    0 24px 60px rgba(0, 0, 0, 0.55),
-    0 0 0 6px rgba(10, 26, 20, 0.9);
+    inset 0 0 0 18px rgba(16, 31, 54, 0.55),
+    inset 0 0 90px rgba(0, 0, 0, 0.68),
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 0 0 4px #d4af37,
+    0 0 0 10px #3b0a12;
   display: grid;
   grid-template-columns: minmax(150px, 220px) 1fr minmax(150px, 220px);
   grid-template-rows: auto 1fr auto;
@@ -189,6 +210,24 @@
   justify-items: center;
   overflow: hidden;
 }
+    
+    
+    
+  
+  
+  
+  
+  
+  
+
+
+
+
+
+
+
+
+
 
 .felt-shamseh {
   position: absolute;
