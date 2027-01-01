@@ -1048,9 +1048,16 @@
     margin-left: -48px;
   }
 
-  .tbl-goldflake {
-    width: 38px;
-  }
+  .tbl-goldflake { width: 62px; }
+  .tbl-nunchai { width: 58px; }
+  .tbl-pos-bottom .tbl-goldflake { right: -72px; bottom: -4px; }
+  .tbl-pos-bottom .tbl-nunchai { left: -68px; bottom: -6px; }
+  .tbl-pos-top .tbl-goldflake { left: -72px; top: -4px; }
+  .tbl-pos-top .tbl-nunchai { right: -68px; top: -6px; }
+  .tbl-pos-left .tbl-goldflake { left: 4px; top: -58px; }
+  .tbl-pos-left .tbl-nunchai { left: 8px; bottom: -56px; }
+  .tbl-pos-right .tbl-goldflake { right: 4px; top: -58px; }
+  .tbl-pos-right .tbl-nunchai { right: 8px; bottom: -56px; }
 }
 
 /* MUTE BUTTON */
@@ -1171,39 +1178,75 @@
   z-index: 152;
 }
 
-/* GOLD FLAKE PACK + 2 LOOSE CIGARETTES RESTING ON THE RUG */
+/* =========================================================
+   GOLD FLAKE PACK + NOON CHAI CUP (LARGE, MOCKUP-MATCHED)
+   ========================================================= */
 .tbl-goldflake {
   position: absolute;
-  width: 54px;
+  width: 96px;
   height: auto;
   pointer-events: none;
   user-select: none;
-  filter: drop-shadow(3px 5px 5px rgba(0, 0, 0, 0.65));
+  filter: drop-shadow(4px 6px 8px rgba(0, 0, 0, 0.72));
   z-index: 2;
-  opacity: 0.96;
-  transition: transform 0.2s ease;
+  opacity: 0.98;
 }
 
+.tbl-nunchai {
+  position: absolute;
+  width: 88px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(4px 6px 9px rgba(0, 0, 0, 0.72));
+  z-index: 2;
+  opacity: 0.98;
+}
+
+/* BOTTOM SEAT (YOU) */
 .tbl-pos-bottom .tbl-goldflake {
-  right: -62px;
-  bottom: 2px;
+  right: -112px;
+  bottom: -10px;
   transform: rotate(14deg);
 }
+.tbl-pos-bottom .tbl-nunchai {
+  left: -108px;
+  bottom: -12px;
+  transform: rotate(-8deg);
+}
 
+/* TOP SEAT (PARTNER) */
 .tbl-pos-top .tbl-goldflake {
-  left: -62px;
-  top: 4px;
+  left: -112px;
+  top: -8px;
   transform: rotate(-18deg);
 }
-
-.tbl-pos-left .tbl-goldflake {
-  right: -56px;
+.tbl-pos-top .tbl-nunchai {
+  right: -108px;
   top: -10px;
-  transform: rotate(24deg);
+  transform: rotate(10deg);
 }
 
+/* LEFT SEAT */
+.tbl-pos-left .tbl-goldflake {
+  left: 10px;
+  top: -88px;
+  transform: rotate(22deg);
+}
+.tbl-pos-left .tbl-nunchai {
+  left: 14px;
+  bottom: -86px;
+  transform: rotate(-10deg);
+}
+
+/* RIGHT SEAT */
 .tbl-pos-right .tbl-goldflake {
-  left: -56px;
-  bottom: -10px;
+  right: 10px;
+  top: -88px;
   transform: rotate(-16deg);
+}
+.tbl-pos-right .tbl-nunchai {
+  right: 14px;
+  bottom: -86px;
+  transform: rotate(12deg);
 }

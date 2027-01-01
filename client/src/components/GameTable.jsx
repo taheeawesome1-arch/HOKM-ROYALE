@@ -497,6 +497,14 @@ function GameTable({
           draggable={false}
         />
 
+        {/* Kashmiri Noon Chai cup resting on rug beside player */}
+        <img
+          src="/nunchai.png"
+          alt=""
+          className="tbl-nunchai"
+          draggable={false}
+        />
+
         {pos === "right" && game.phase !== "ace_draw" && renderOpponentBacks(cardCount, "right")}
       </div>
     );
