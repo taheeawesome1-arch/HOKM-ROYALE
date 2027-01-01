@@ -15,9 +15,11 @@ function getInviteCodeFromUrl() {
 
 function App() {
   const [connected, setConnected] = useState(socket.connected);
+  const [showEntry, setShowEntry] = useState(() => Boolean(getInviteCodeFromUrl() || getSaved("hokm_room")));
   const [name, setName] = useState(() => getSaved("hokm_name"));
   const [avatar, setAvatar] = useState(() => getSaved("hokm_avatar", "👑"));
   const [joinCode, setJoinCode] = useState(() => getInviteCodeFromUrl());
+  const [targetScore, setTargetScore] = useState(7);
   const [room, setRoom] = useState(null);
   const [game, setGame] = useState(null);
   const [mySeat, setMySeat] = useState(null);
@@ -47,6 +49,7 @@ function App() {
               setRoom(res.room);
               setMySeat(res.seat);
               setGame(res.game || null);
+              setShowEntry(true);
               setError("");
             } else {
               sessionStorage.removeItem("hokm_room");
@@ -130,7 +133,12 @@ function App() {
 
     socket.emit(
       "create_room",
-      { name: cleanName, avatar, playerToken: getSaved("hokm_token") },
+      {
+        name: cleanName,
+        avatar,
+        targetScore,
+        playerToken: getSaved("hokm_token"),
+      },
       (res) => {
         setBusy(false);
         if (!res?.ok) {
@@ -282,6 +290,58 @@ function App() {
     );
   }
 
+  // FIRST SCREEN: QUOTE + PLAY HERE ONLY
+  if (!room && !showEntry) {
+    return (
+      <div className="app-shell">
+        <div className="bg-pattern" aria-hidden="true" />
+        <main
+          className="main-area"
+          style={{
+            minHeight: "100vh",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            textAlign: "center",
+            padding: "24px",
+            gap: "28px",
+          }}
+        >
+          <p
+            style={{
+              fontSize: "clamp(1.6rem, 3.6vw, 2.8rem)",
+              fontWeight: 700,
+              lineHeight: 1.35,
+              maxWidth: "760px",
+              color: "#f8e4a8",
+              textShadow: "0 6px 24px rgba(0,0,0,0.65)",
+              margin: 0,
+            }}
+          >
+            “Every hand is a war,
+            <br />
+            every trick is a victory.”
+          </p>
+
+          <button
+            type="button"
+            className="btn-gold"
+            style={{
+              padding: "16px 44px",
+              fontSize: "1.1rem",
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+            }}
+            onClick={() => setShowEntry(true)}
+          >
+            Play Here
+          </button>
+        </main>
+      </div>
+    );
+  }
+
   // Rotate seating so YOU sit at the bottom and your PARTNER sits across at the top
   const bottomSeat = mySeat ?? 0;
   const seatLayout = {
@@ -361,7 +421,21 @@ function App() {
       <main className="main-area">
         {!room ? (
           <section className="glass-panel lobby-entry">
-           <h2>WELCOME GAMBLERS OF MAJEED BAGH</h2> 
+            <div style={{ display: "flex", justifyContent: "flex-start", marginBottom: "8px" }}>
+              <button
+                type="button"
+                className="btn-chip"
+                onClick={() => {
+                  setError("");
+                  setNotice("");
+                  setShowEntry(false);
+                }}
+              >
+                ← Back
+              </button>
+            </div>
+
+            <h2>WELCOME GAMBLERS OF MAJEED BAGH</h2>
             <p className="subtitle">
               Pick your name and emblem, then create a private room or join friends.
             </p>
@@ -391,6 +465,26 @@ function App() {
                     {icon}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="field-group">
+              <label>Match Length</label>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <button
+                  type="button"
+                  className={targetScore === 3 ? "btn-gold" : "btn-outline"}
+                  onClick={() => setTargetScore(3)}
+                >
+                  First to 3
+                </button>
+                <button
+                  type="button"
+                  className={targetScore === 7 ? "btn-gold" : "btn-outline"}
+                  onClick={() => setTargetScore(7)}
+                >
+                  First to 7
+                </button>
               </div>
             </div>
 
