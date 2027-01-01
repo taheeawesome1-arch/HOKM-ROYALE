@@ -26,6 +26,9 @@ const CONFETTI_PIECES = Array.from({ length: 36 }, (_, i) => ({
   rotate: `${(i * 47) % 360}deg`,
 }));
 
+// Speed of sequential one-by-one dealing (higher = more suspense!)
+const DEAL_STEP_MS = 320;
+
 function GameTable({
   room,
   game,
@@ -45,7 +48,9 @@ function GameTable({
   const [dragState, setDragState] = useState(null);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [isShuffling, setIsShuffling] = useState(() => game.phase === "ace_draw");
-  const [dealAnimMap, setDealAnimMap] = useState({});
+  const [dealtIds, setDealtIds] = useState(() => new Set());
+  const [newestDealtId, setNewestDealtId] = useState(null);
+  const [isDealing, setIsDealing] = useState(false);
   const [isGathering, setIsGathering] = useState(false);
   const [sweepTarget, setSweepTarget] = useState(null);
 
@@ -55,7 +60,8 @@ function GameTable({
   const prevTrickLenRef = useRef(game.currentTrick.length);
   const prevResolvingRef = useRef(game.resolvingTrick);
   const prevHandNumberRef = useRef(game.handNumber);
-  const prevHandIdsRef = useRef(new Set((game.myHand || []).map((c) => c.id)));
+  const seenCardIdsRef = useRef(new Set());
+  const dealTimerRef = useRef(null);
   const prevBannerRef = useRef(null);
 
   const bottomSeat = mySeat ?? game.mySeat ?? 0;
@@ -84,10 +90,11 @@ function GameTable({
   const myTeam = bottomSeat % 2 === 0 ? "A" : "B";
   const myHand = game.myHand || [];
 
-  // Hide the pending card from your hand immediately, and show it on the mat instead
-  const visibleHand = pendingPlay
-    ? myHand.filter((c) => c.id !== pendingPlay.card.id)
-    : myHand;
+  // Only show cards that have been dealt one-by-one so far, and hide any card just dropped
+  const visibleHand = myHand.filter((c) => {
+    if (pendingPlay && c.id === pendingPlay.card.id) return false;
+    return dealtIds.has(c.id);
+  });
 
   const displayedTrick = (() => {
     if (!pendingPlay) return game.currentTrick;
@@ -134,36 +141,89 @@ function GameTable({
     }
   }, [game.phase, game.handNumber]);
 
-  // Staggered card dealing into your hand
+  // SEQUENTIAL ONE-BY-ONE CARD DEALING (builds suspense for every single card!)
   useEffect(() => {
-    const currentIds = new Set(myHand.map((c) => c.id));
-    const prevIds = prevHandIdsRef.current;
     const isFreshHand = game.handNumber !== prevHandNumberRef.current;
-    const newCardIds = myHand.filter((c) => isFreshHand || !prevIds.has(c.id)).map((c) => c.id);
-
-    prevHandIdsRef.current = currentIds;
-    prevHandNumberRef.current = game.handNumber;
-
-    if (game.phase !== "ace_draw" && newCardIds.length > 0 && myHand.length >= prevIds.size) {
-      const delays = {};
-      newCardIds.forEach((id, idx) => {
-        delays[id] = `${idx * 55}ms`;
-      });
-      setDealAnimMap(delays);
-
-      const soundCount = Math.min(newCardIds.length, 6);
-      const flickTimers = [];
-      for (let i = 0; i < soundCount; i++) {
-        flickTimers.push(setTimeout(() => soundEngine.playDeal(), i * 65));
-      }
-      const clearTimer = setTimeout(() => setDealAnimMap({}), newCardIds.length * 55 + 480);
-
-      return () => {
-        flickTimers.forEach(clearTimeout);
-        clearTimeout(clearTimer);
-      };
+    if (isFreshHand) {
+      prevHandNumberRef.current = game.handNumber;
+      seenCardIdsRef.current = new Set();
+      setDealtIds(new Set());
+      setNewestDealtId(null);
     }
-  }, [myHand, game.handNumber, game.phase]);
+
+    if (game.phase === "ace_draw" || myHand.length === 0) {
+      if (dealTimerRef.current) {
+        clearInterval(dealTimerRef.current);
+        dealTimerRef.current = null;
+      }
+      setIsDealing(false);
+      return;
+    }
+
+    // Find newly arrived cards that haven't been dealt yet
+    const newCards = myHand.filter((c) => !seenCardIdsRef.current.has(c.id));
+    if (newCards.length === 0) return;
+
+    // Mark them as seen right away so re-renders don't restart the sequence
+    newCards.forEach((c) => seenCardIdsRef.current.add(c.id));
+
+    // Deal them one by one
+    const queue = newCards.map((c) => c.id);
+    let idx = 0;
+    setIsDealing(true);
+
+    const dealOne = () => {
+      const nextId = queue[idx];
+      if (!nextId) {
+        if (dealTimerRef.current) {
+          clearInterval(dealTimerRef.current);
+          dealTimerRef.current = null;
+        }
+        setIsDealing(false);
+        setNewestDealtId(null);
+        return;
+      }
+      setDealtIds((prev) => {
+        const next = new Set(prev);
+        next.add(nextId);
+        return next;
+      });
+      setNewestDealtId(nextId);
+      soundEngine.playDeal();
+      idx += 1;
+    };
+
+    // Wait briefly for the shuffle animation if it's currently running
+    const startDelay = isShuffling ? 700 : 120;
+    const startTimer = setTimeout(() => {
+      dealOne();
+      if (queue.length > 1) {
+        dealTimerRef.current = setInterval(() => {
+          if (idx >= queue.length) {
+            clearInterval(dealTimerRef.current);
+            dealTimerRef.current = null;
+            setIsDealing(false);
+            setNewestDealtId(null);
+          } else {
+            dealOne();
+          }
+        }, DEAL_STEP_MS);
+      } else {
+        setTimeout(() => {
+          setIsDealing(false);
+          setNewestDealtId(null);
+        }, DEAL_STEP_MS);
+      }
+    }, startDelay);
+
+    return () => {
+      clearTimeout(startTimer);
+      if (dealTimerRef.current) {
+        clearInterval(dealTimerRef.current);
+        dealTimerRef.current = null;
+      }
+    };
+  }, [myHand, game.handNumber, game.phase, isShuffling]);
 
   // Sound when any opponent's card hits the central table
   useEffect(() => {
@@ -270,7 +330,10 @@ function GameTable({
   }, [game.phase, game.aceDraw]);
 
   const isMyTurn =
-    game.phase === "playing" && !game.resolvingTrick && game.currentTurnSeat === bottomSeat;
+    game.phase === "playing" &&
+    !game.resolvingTrick &&
+    !isDealing &&
+    game.currentTurnSeat === bottomSeat;
   const isHakem = game.hakemSeat === bottomSeat;
   const hakemPlayer = getPlayer(game.hakemSeat);
   const currentTurnPlayer = getPlayer(game.currentTurnSeat);
@@ -626,9 +689,11 @@ function GameTable({
         {/* TURN INDICATOR STRIP */}
         {game.phase === "playing" && !game.resolvingTrick && (
           <div className={`turn-banner ${isMyTurn ? "my-turn" : ""}`}>
-            {isMyTurn
-              ? "Your turn — drag a highlighted card up onto the rug!"
-              : `Waiting for ${currentTurnPlayer.name} to play...`}
+            {isDealing
+              ? "Dealing cards..."
+              : isMyTurn
+                ? "Your turn — drag a highlighted card up onto the rug!"
+                : `Waiting for ${currentTurnPlayer.name} to play...`}
           </div>
         )}
 
@@ -645,7 +710,7 @@ function GameTable({
                 const isLegal = isMyTurn && legalSet.has(card.id) && !pendingPlay;
                 const isDimmed = isMyTurn && !isLegal;
                 const isDragging = dragState?.card?.id === card.id;
-                const dealDelay = dealAnimMap[card.id];
+                const isJustDealt = newestDealtId === card.id;
                 const maxFanAngle = count > 8 ? 18 : 10;
                 const angle = count > 1 ? (offset / center) * maxFanAngle : 0;
                 const arcY = Math.abs(offset) * (count > 8 ? 2.4 : 1.5);
@@ -670,8 +735,7 @@ function GameTable({
                       size="lg"
                       playable={isLegal}
                       dimmed={isDimmed}
-                      className={dealDelay ? "is-dealing" : ""}
-                      style={dealDelay ? { animationDelay: dealDelay } : undefined}
+                      className={isJustDealt ? "is-dealing" : ""}
                       onPointerDown={(e) => handleCardPointerDown(e, card)}
                       onPointerMove={handleCardPointerMove}
                       onPointerUp={handleCardPointerUp}
