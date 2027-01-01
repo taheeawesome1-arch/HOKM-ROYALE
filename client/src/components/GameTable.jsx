@@ -489,6 +489,14 @@ function GameTable({
           </div>
         </div>
 
+        {/* Gold Flake pack + 2 loose cigarettes resting on rug beside player */}
+        <img
+          src="/goldflake.png"
+          alt=""
+          className="tbl-goldflake"
+          draggable={false}
+        />
+
         {pos === "right" && game.phase !== "ace_draw" && renderOpponentBacks(cardCount, "right")}
       </div>
     );
