@@ -311,6 +311,12 @@
   transform: translateX(-50%);
   font-size: 0.9rem;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+  animation: crownFloat 2s ease-in-out infinite;
+}
+
+@keyframes crownFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-3px); }
 }
 
 .player-meta {
@@ -618,6 +624,11 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
+.trick-winner-banner.has-boresh {
+  border-color: #fb7185;
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.55);
+}
+
 .boresh-tag {
   padding: 2px 7px;
   border-radius: 6px;
@@ -626,6 +637,50 @@
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.08em;
+}
+
+/* TRICK CARD GROUP: GATHER INTO CENTER STACK THEN SWEEP TO WINNER */
+.trick-cards-group {
+  position: absolute;
+  inset: 0;
+}
+
+.trick-cards-group.is-gathering .trick-card-slot {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) rotate(0deg) !important;
+  transition: top 0.28s ease, left 0.28s ease, transform 0.28s ease;
+}
+
+.trick-cards-group.sweep-to-bottom {
+  animation: sweepToBottom 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+.trick-cards-group.sweep-to-top {
+  animation: sweepToTop 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+.trick-cards-group.sweep-to-left {
+  animation: sweepToLeft 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+.trick-cards-group.sweep-to-right {
+  animation: sweepToRight 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+@keyframes sweepToBottom {
+  to { transform: translateY(155px) scale(0.32); opacity: 0; }
+}
+@keyframes sweepToTop {
+  to { transform: translateY(-155px) scale(0.32); opacity: 0; }
+}
+@keyframes sweepToLeft {
+  to { transform: translateX(-195px) scale(0.32); opacity: 0; }
+}
+@keyframes sweepToRight {
+  to { transform: translateX(195px) scale(0.32); opacity: 0; }
 }
 
 /* TRUMP DECLARED BURST */
@@ -987,10 +1042,7 @@
   }
 }
 
-/* =========================================================
-   STEP 6: MUTE BUTTON, SHUFFLE, DEAL, SWEEP & CONFETTI
-   ========================================================= */
-
+/* MUTE BUTTON */
 .mute-btn {
   min-width: 82px;
 }
@@ -1063,56 +1115,6 @@
     opacity: 1;
     transform: translateY(0) scale(1) rotate(0deg);
   }
-}
-
-/* HAKEM CROWN BOUNCE */
-.hakem-crown {
-  animation: crownFloat 2s ease-in-out infinite;
-}
-
-@keyframes crownFloat {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  50% { transform: translateX(-50%) translateY(-3px); }
-}
-
-/* TRICK CARD GROUP SWEEPING TO WINNER'S SEAT */
-.trick-cards-group {
-  position: absolute;
-  inset: 0;
-}
-
-.trick-cards-group.sweep-to-bottom {
-  animation: sweepToBottom 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
-}
-
-.trick-cards-group.sweep-to-top {
-  animation: sweepToTop 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
-}
-
-.trick-cards-group.sweep-to-left {
-  animation: sweepToLeft 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
-}
-
-.trick-cards-group.sweep-to-right {
-  animation: sweepToRight 0.52s cubic-bezier(0.32, 0, 0.2, 1) forwards;
-}
-
-@keyframes sweepToBottom {
-  to { transform: translateY(155px) scale(0.32); opacity: 0; }
-}
-@keyframes sweepToTop {
-  to { transform: translateY(-155px) scale(0.32); opacity: 0; }
-}
-@keyframes sweepToLeft {
-  to { transform: translateX(-195px) scale(0.32); opacity: 0; }
-}
-@keyframes sweepToRight {
-  to { transform: translateX(195px) scale(0.32); opacity: 0; }
-}
-
-.trick-winner-banner.has-boresh {
-  border-color: #fb7185;
-  box-shadow: 0 0 24px rgba(244, 63, 94, 0.55);
 }
 
 /* VICTORY CONFETTI CELEBRATION */

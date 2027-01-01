@@ -17,7 +17,6 @@ const SUIT_META = {
   D: { symbol: "♦", label: "Diamonds", cssClass: "suit-red" },
 };
 
-// Fixed confetti array so React renders cleanly with zero jitter
 const CONFETTI_PIECES = Array.from({ length: 36 }, (_, i) => ({
   id: i,
   left: `${(i * 2.85 + (i % 5) * 1.1) % 98}%`,
@@ -42,11 +41,12 @@ function GameTable({
 }) {
   const [showHistory, setShowHistory] = useState(false);
   const [revealedDrawCount, setRevealedDrawCount] = useState(0);
-  const [submittingCard, setSubmittingCard] = useState(null);
+  const [pendingPlay, setPendingPlay] = useState(null); // { seat, card } shown instantly on drop
   const [dragState, setDragState] = useState(null);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [isShuffling, setIsShuffling] = useState(() => game.phase === "ace_draw");
   const [dealAnimMap, setDealAnimMap] = useState({});
+  const [isGathering, setIsGathering] = useState(false);
   const [sweepTarget, setSweepTarget] = useState(null);
 
   const dragRef = useRef(null);
@@ -84,6 +84,17 @@ function GameTable({
   const myTeam = bottomSeat % 2 === 0 ? "A" : "B";
   const myHand = game.myHand || [];
 
+  // Hide the pending card from your hand immediately, and show it on the mat instead
+  const visibleHand = pendingPlay
+    ? myHand.filter((c) => c.id !== pendingPlay.card.id)
+    : myHand;
+
+  const displayedTrick = (() => {
+    if (!pendingPlay) return game.currentTrick;
+    const alreadyOnServer = game.currentTrick.some((p) => p.card.id === pendingPlay.card.id);
+    return alreadyOnServer ? game.currentTrick : [...game.currentTrick, pendingPlay];
+  })();
+
   // Unlock browser audio on first tap/click anywhere on the screen
   useEffect(() => {
     const unlock = () => soundEngine.unlock();
@@ -91,10 +102,14 @@ function GameTable({
     return () => window.removeEventListener("pointerdown", unlock);
   }, []);
 
-  // Clear local card-submit lock whenever game state advances
+  // Clear pending card once the server confirms it in currentTrick or advances the phase
   useEffect(() => {
-    setSubmittingCard(null);
-  }, [game.currentTurnSeat, game.currentTrick.length, game.phase]);
+    if (!pendingPlay) return;
+    const confirmed = game.currentTrick.some((p) => p.card.id === pendingPlay.card.id);
+    if (confirmed || game.phase !== "playing" || game.currentTrick.length === 0) {
+      setPendingPlay(null);
+    }
+  }, [game.currentTrick, game.phase, pendingPlay]);
 
   // Brief shuffle riffle animation & sound when a new game or Ace Draw starts
   useEffect(() => {
@@ -150,21 +165,27 @@ function GameTable({
     }
   }, [myHand, game.handNumber, game.phase]);
 
-  // Sound when any card hits the central table
+  // Sound when any opponent's card hits the central table
   useEffect(() => {
     if (game.currentTrick.length > prevTrickLenRef.current) {
-      soundEngine.playCardPlace();
+      const lastCard = game.currentTrick[game.currentTrick.length - 1];
+      if (!pendingPlay || lastCard?.card?.id !== pendingPlay.card.id) {
+        soundEngine.playCardPlace();
+      }
     }
     prevTrickLenRef.current = game.currentTrick.length;
-  }, [game.currentTrick.length]);
+  }, [game.currentTrick, pendingPlay]);
 
-  // Sound + smooth sweep toward the winner's seat when a trick finishes
+  // Trick end: pause briefly -> gather into center stack -> sweep to winner's seat
   useEffect(() => {
     const justResolved = !prevResolvingRef.current && game.resolvingTrick;
     prevResolvingRef.current = game.resolvingTrick;
 
     if (!justResolved || !game.lastTrick) {
-      if (!game.resolvingTrick) setSweepTarget(null);
+      if (!game.resolvingTrick) {
+        setIsGathering(false);
+        setSweepTarget(null);
+      }
       return;
     }
 
@@ -185,15 +206,19 @@ function GameTable({
       } else {
         soundEngine.playTrickWin(isMyTeamWin);
       }
-    }, 180);
+    }, 150);
 
-    // Pause so everyone clearly sees the 4 cards, then sweep them to the winner
+    const gatherTimer = setTimeout(() => {
+      setIsGathering(true);
+    }, 850);
+
     const sweepTimer = setTimeout(() => {
       setSweepTarget(winPos);
-    }, 1150);
+    }, 1220);
 
     return () => {
       clearTimeout(soundTimer);
+      clearTimeout(gatherTimer);
       clearTimeout(sweepTimer);
     };
   }, [game.resolvingTrick, game.lastTrick, myTeam, bottomSeat]);
@@ -259,7 +284,7 @@ function GameTable({
       : null;
 
   const legalSet = new Set(game.legalCardIds || []);
-  const ledSuit = game.currentTrick.length > 0 ? game.currentTrick[0].card.suit : null;
+  const ledSuit = displayedTrick.length > 0 ? displayedTrick[0].card.suit : null;
   const winningPlayCardId = game.resolvingTrick && game.lastTrick?.winningCard?.id;
   const winningTrickPlayer =
     game.resolvingTrick && game.lastTrick ? getPlayer(game.lastTrick.winnerSeat) : null;
@@ -276,20 +301,22 @@ function GameTable({
     };
   }
 
-  function triggerPlay(cardId) {
-    if (!isMyTurn || !legalSet.has(cardId) || submittingCard) return;
+  function triggerPlay(card) {
+    if (!isMyTurn || !legalSet.has(card.id) || pendingPlay) return;
     soundEngine.unlock();
-    setSubmittingCard(cardId);
-    onPlayCard(cardId, () => setSubmittingCard(null));
+    soundEngine.playCardPlace();
+    // Show the card on the rug IMMEDIATELY with zero server lag
+    setPendingPlay({ seat: bottomSeat, card });
+    onPlayCard(card.id, () => setPendingPlay(null));
   }
 
-  // DRAG ONLY — player must drag a card upward onto the rug to play it
+  // DRAG ONLY — player drags a card upward onto the rug to play it
   function handleCardPointerDown(e, card) {
-    if (!isMyTurn || !legalSet.has(card.id) || submittingCard) return;
+    if (!isMyTurn || !legalSet.has(card.id) || pendingPlay) return;
     soundEngine.unlock();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const start = {
-      cardId: card.id,
+      card,
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
@@ -313,13 +340,12 @@ function GameTable({
 
   function handleCardPointerUp(e) {
     if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
-    const { cardId, dy } = dragRef.current;
+    const { card, dy } = dragRef.current;
     dragRef.current = null;
     setDragState(null);
 
-    // Only play if dragged upward onto the rug (no tap/click-to-play)
     if (dy < -48) {
-      triggerPlay(cardId);
+      triggerPlay(card);
     }
   }
 
@@ -497,7 +523,6 @@ function GameTable({
 
           {/* CENTER PLAY ZONE */}
           <div className="table-center-stage">
-            {/* BRIEF SHUFFLING DECK ANIMATION */}
             {isShuffling && (
               <div className="shuffle-stage" aria-live="polite">
                 <div className="shuffle-deck">
@@ -509,7 +534,6 @@ function GameTable({
               </div>
             )}
 
-            {/* PHASE 1: ACE DRAW */}
             {!isShuffling && game.phase === "ace_draw" && latestDrawEntry && (
               <div className="ace-draw-box">
                 <p className="stage-kicker">DRAWING FOR HAKEM</p>
@@ -526,7 +550,6 @@ function GameTable({
               </div>
             )}
 
-            {/* PHASE 2: HAKEM CHOOSES TRUMP */}
             {!isShuffling && game.phase === "choosing_trump" && (
               <div className="trump-select-box">
                 {isHakem ? (
@@ -559,7 +582,6 @@ function GameTable({
               </div>
             )}
 
-            {/* PHASE 3: ACTIVE TRICK AREA */}
             {(game.phase === "playing" ||
               game.phase === "hand_over" ||
               game.phase === "match_over") && (
@@ -570,14 +592,19 @@ function GameTable({
                   </div>
                 )}
 
-                <div className={`trick-cards-group ${sweepTarget ? `sweep-to-${sweepTarget}` : ""}`}>
-                  {game.currentTrick.map((play) => {
+                <div
+                  className={`trick-cards-group ${isGathering ? "is-gathering" : ""} ${
+                    sweepTarget ? `sweep-to-${sweepTarget}` : ""
+                  }`}
+                >
+                  {displayedTrick.map((play, idx) => {
                     const pos = getSeatPosition(play.seat);
                     const isWinner = winningPlayCardId === play.card.id;
                     return (
                       <div
                         key={play.card.id}
                         className={`trick-card-slot trick-from-${pos} ${isWinner ? "is-winner" : ""}`}
+                        style={{ zIndex: isWinner ? 10 : idx + 1 }}
                       >
                         <PlayingCard card={play.card} size="md" winning={isWinner} />
                       </div>
@@ -611,13 +638,13 @@ function GameTable({
         {game.phase !== "ace_draw" && (
           <section className="my-hand-dock" aria-label="Your cards">
             <div className="my-hand-fan">
-              {myHand.map((card, idx) => {
-                const count = myHand.length;
+              {visibleHand.map((card, idx) => {
+                const count = visibleHand.length;
                 const center = (count - 1) / 2;
                 const offset = idx - center;
-                const isLegal = isMyTurn && legalSet.has(card.id);
+                const isLegal = isMyTurn && legalSet.has(card.id) && !pendingPlay;
                 const isDimmed = isMyTurn && !isLegal;
-                const isDragging = dragState?.cardId === card.id;
+                const isDragging = dragState?.card?.id === card.id;
                 const dealDelay = dealAnimMap[card.id];
                 const maxFanAngle = count > 8 ? 18 : 10;
                 const angle = count > 1 ? (offset / center) * maxFanAngle : 0;
@@ -632,9 +659,7 @@ function GameTable({
                 return (
                   <div
                     key={card.id}
-                    className={`hand-card-wrap ${isDragging ? "is-dragging" : ""} ${
-                      submittingCard === card.id ? "is-submitting" : ""
-                    }`}
+                    className={`hand-card-wrap ${isDragging ? "is-dragging" : ""}`}
                     style={{
                       transform,
                       zIndex: isDragging ? 999 : idx + 1,
