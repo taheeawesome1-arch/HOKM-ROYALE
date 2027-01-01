@@ -29,6 +29,18 @@ const CONFETTI_PIECES = Array.from({ length: 36 }, (_, i) => ({
 // Speed of sequential one-by-one dealing (higher = more suspense!)
 const DEAL_STEP_MS = 320;
 
+function Matchsticks({ count }) {
+  if (!count || count <= 0) return null;
+  const shown = Math.min(count, 13);
+  return (
+    <div className="tbl-matchsticks" aria-label={`${count} tricks won`}>
+      {Array.from({ length: shown }).map((_, i) => (
+        <span key={i} className="matchstick" style={{ "--ms-rot": `${((i % 3) - 1) * 5}deg` }} />
+      ))}
+    </div>
+  );
+}
+
 function GameTable({
   room,
   game,
@@ -44,7 +56,7 @@ function GameTable({
 }) {
   const [showHistory, setShowHistory] = useState(false);
   const [revealedDrawCount, setRevealedDrawCount] = useState(0);
-  const [pendingPlay, setPendingPlay] = useState(null); // { seat, card } shown instantly on drop
+  const [pendingPlay, setPendingPlay] = useState(null);
   const [dragState, setDragState] = useState(null);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [isShuffling, setIsShuffling] = useState(() => game.phase === "ace_draw");
@@ -93,9 +105,9 @@ function GameTable({
   };
 
   const myTeam = bottomSeat % 2 === 0 ? "A" : "B";
+  const oppTeam = myTeam === "A" ? "B" : "A";
   const myHand = game.myHand || [];
 
-  // Only show cards that have been dealt one-by-one so far, and hide any card just dropped
   const visibleHand = myHand.filter((c) => {
     if (pendingPlay && c.id === pendingPlay.card.id) return false;
     return dealtIds.has(c.id);
@@ -107,7 +119,7 @@ function GameTable({
     return alreadyOnServer ? game.currentTrick : [...game.currentTrick, pendingPlay];
   })();
 
-  // Unlock browser audio on first tap/click anywhere on the screen (iOS + Android)
+  // Unlock browser audio on first tap/click anywhere (iOS + Android)
   useEffect(() => {
     const unlock = () => soundEngine.unlock();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -120,7 +132,6 @@ function GameTable({
     };
   }, []);
 
-  // Clear pending card once the server confirms it in currentTrick or advances the phase
   useEffect(() => {
     if (!pendingPlay) return;
     const confirmed = game.currentTrick.some((p) => p.card.id === pendingPlay.card.id);
@@ -128,12 +139,10 @@ function GameTable({
       setPendingPlay(null);
       return;
     }
-    // Safety net: if server rejects silently or drops packet, restore card after 3s
     const safety = setTimeout(() => setPendingPlay(null), 3000);
     return () => clearTimeout(safety);
   }, [game.currentTrick, game.phase, pendingPlay]);
 
-  // Brief shuffle riffle animation & sound when a new game or Ace Draw starts
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
@@ -189,14 +198,11 @@ function GameTable({
       return;
     }
 
-    // Find newly arrived cards that haven't been dealt yet
     const newCards = myHand.filter((c) => !seenCardIdsRef.current.has(c.id));
     if (newCards.length === 0) return;
 
-    // Mark them as seen right away so re-renders don't restart the sequence
     newCards.forEach((c) => seenCardIdsRef.current.add(c.id));
 
-    // If reconnecting mid-hand during "playing" with > 5 unseen cards, show immediately
     if (
       game.phase === "playing" &&
       seenCardIdsRef.current.size === myHand.length &&
@@ -257,7 +263,6 @@ function GameTable({
     };
   }, [myHand, game.handNumber, game.phase]);
 
-  // Sound when any opponent's card hits the central table
   useEffect(() => {
     if (game.currentTrick.length > prevTrickLenRef.current) {
       const lastCard = game.currentTrick[game.currentTrick.length - 1];
@@ -268,7 +273,6 @@ function GameTable({
     prevTrickLenRef.current = game.currentTrick.length;
   }, [game.currentTrick, pendingPlay]);
 
-  // Trick end: pause briefly -> gather into center stack -> sweep to winner's seat
   useEffect(() => {
     const justResolved = !prevResolvingRef.current && game.resolvingTrick;
     prevResolvingRef.current = game.resolvingTrick;
@@ -300,13 +304,8 @@ function GameTable({
       }
     }, 150);
 
-    const gatherTimer = setTimeout(() => {
-      setIsGathering(true);
-    }, 850);
-
-    const sweepTimer = setTimeout(() => {
-      setSweepTarget(winPos);
-    }, 1220);
+    const gatherTimer = setTimeout(() => setIsGathering(true), 850);
+    const sweepTimer = setTimeout(() => setSweepTarget(winPos), 1220);
 
     return () => {
       clearTimeout(soundTimer);
@@ -315,7 +314,6 @@ function GameTable({
     };
   }, [game.resolvingTrick, game.lastTrick, myTeam, bottomSeat]);
 
-  // Sound for Trump Declared banner
   useEffect(() => {
     if (trumpBanner && trumpBanner !== prevBannerRef.current) {
       soundEngine.playTrumpDeclared();
@@ -323,7 +321,6 @@ function GameTable({
     prevBannerRef.current = trumpBanner;
   }, [trumpBanner]);
 
-  // Sound for Hand Over & Match Over
   useEffect(() => {
     if (game.phase !== prevPhaseRef.current) {
       if (game.phase === "hand_over" && game.handResult) {
@@ -335,7 +332,6 @@ function GameTable({
     }
   }, [game.phase, game.handResult, myTeam]);
 
-  // Step-by-step Ace Draw reveal animation + card flip sound
   useEffect(() => {
     if (game.phase !== "ace_draw" || !game.aceDraw?.length) {
       setRevealedDrawCount(0);
@@ -404,7 +400,6 @@ function GameTable({
     onPlayCard(card.id, () => setPendingPlay(null));
   }
 
-  // DRAG UP TO PLAY — multi-touch guarded & mobile friendly
   function handleCardPointerDown(e, card) {
     if (!isMyTurn || !legalSet.has(card.id) || pendingPlay || dragRef.current) return;
     soundEngine.unlock();
@@ -438,7 +433,7 @@ function GameTable({
     dragRef.current = null;
     setDragState(null);
 
-    if (dy < -42) {
+    if (dy < -36) {
       triggerPlay(card);
     }
   }
@@ -483,6 +478,7 @@ function GameTable({
     const isPartner = seat === seatPositions.top;
     const isMe = seat === bottomSeat;
     const cardCount = game.handCounts?.[seat] ?? 0;
+    const seatTricks = game.tricksWon?.[player.team] ?? 0;
 
     return (
       <div
@@ -511,7 +507,6 @@ function GameTable({
               {isSeatDealer && <span className="mini-tag dealer">D</span>}
             </div>
             <div className="player-sub-line">
-              <span className={`team-dot-pill team-${player.team}`}>Team {player.team}</span>
               {isSeatHakem && <span className="hakem-pill">HAKEM</span>}
               {game.phase !== "ace_draw" && (
                 <span className="card-count-pill">{cardCount} cards</span>
@@ -520,21 +515,14 @@ function GameTable({
           </div>
         </div>
 
+        {/* MATCHSTICKS IN FRONT OF PLAYER FOR EVERY TRICK WON */}
+        {game.phase !== "ace_draw" && <Matchsticks count={seatTricks} />}
+
         {/* Gold Flake pack + 2 loose cigarettes resting on rug beside player */}
-        <img
-          src="/goldflake.png"
-          alt=""
-          className="tbl-goldflake"
-          draggable={false}
-        />
+        <img src="/goldflake.png" alt="" className="tbl-goldflake" draggable={false} />
 
         {/* Kashmiri Noon Chai cup resting on rug beside player */}
-        <img
-          src="/nunchai.png"
-          alt=""
-          className="tbl-nunchai"
-          draggable={false}
-        />
+        <img src="/nunchai.png" alt="" className="tbl-nunchai" draggable={false} />
 
         {pos === "right" && game.phase !== "ace_draw" && renderOpponentBacks(cardCount, "right")}
       </div>
@@ -546,19 +534,15 @@ function GameTable({
 
   return (
     <div className="game-screen">
-      {/* TOP SCOREBOARD BAR */}
+      {/* TOP SCOREBOARD BAR — CLEAN, COMPACT, NO "TEAM A / TEAM B" */}
       <header className="game-hud">
         <div className="hud-scores">
-          <div className={`hud-team team-A ${myTeam === "A" ? "is-mine" : ""}`}>
-            <span className="hud-team-label">Team A {myTeam === "A" ? "(Us)" : ""}</span>
-            <span className="hud-team-score">{game.matchScore.A}</span>
-            <span className="hud-team-tricks">
-              Tricks: {game.tricksWon.A}/{game.tricksToWinHand}
-            </span>
+          <div className="hud-team is-mine">
+            <span className="hud-team-label">US</span>
+            <span className="hud-team-score">{game.matchScore[myTeam]}</span>
           </div>
 
           <div className="hud-center-info">
-            <span className="hud-hand-tag">HAND {game.handNumber}</span>
             {game.trumpSuit ? (
               <div className={`hud-trump ${SUIT_META[game.trumpSuit].cssClass}`}>
                 <span className="hud-trump-symbol">{SUIT_META[game.trumpSuit].symbol}</span>
@@ -569,15 +553,11 @@ function GameTable({
                 <span className="hud-trump-text">NO TRUMP</span>
               </div>
             )}
-            <span className="hud-target">First to {game.targetScore}</span>
           </div>
 
-          <div className={`hud-team team-B ${myTeam === "B" ? "is-mine" : ""}`}>
-            <span className="hud-team-label">Team B {myTeam === "B" ? "(Us)" : ""}</span>
-            <span className="hud-team-score">{game.matchScore.B}</span>
-            <span className="hud-team-tricks">
-              Tricks: {game.tricksWon.B}/{game.tricksToWinHand}
-            </span>
+          <div className="hud-team is-opp">
+            <span className="hud-team-label">THEM</span>
+            <span className="hud-team-score">{game.matchScore[oppTeam]}</span>
           </div>
         </div>
 
@@ -590,17 +570,17 @@ function GameTable({
             title={muted ? "Unmute sound effects" : "Mute sound effects"}
             aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
           >
-            {muted ? "🔇 Muted" : "🔊 SFX"}
+            {muted ? "🔇" : "🔊"}
           </button>
           <button
             type="button"
             className="hud-btn"
             onClick={clickWrap(() => setShowHistory(true))}
           >
-            History ({game.handHistory?.length || 0})
+            Log
           </button>
           <button type="button" className="hud-btn danger" onClick={clickWrap(onLeaveRoom)}>
-            Leave
+            Exit
           </button>
         </div>
       </header>
@@ -739,8 +719,8 @@ function GameTable({
             {isDealing
               ? "Dealing cards..."
               : isMyTurn
-                ? "Your turn — drag a highlighted card up onto the rug!"
-                : `Waiting for ${currentTurnPlayer.name} to play...`}
+                ? "Your turn — swipe a glowing card up!"
+                : `Waiting for ${currentTurnPlayer.name}...`}
           </div>
         )}
 
@@ -758,9 +738,9 @@ function GameTable({
                 const isDimmed = isMyTurn && !isLegal;
                 const isDragging = dragState?.card?.id === card.id;
                 const isJustDealt = newestDealtId === card.id;
-                const maxFanAngle = count > 8 ? 18 : 10;
+                const maxFanAngle = count > 8 ? 16 : 8;
                 const angle = count > 1 ? (offset / center) * maxFanAngle : 0;
-                const arcY = Math.abs(offset) * (count > 8 ? 2.4 : 1.5);
+                const arcY = Math.abs(offset) * (count > 8 ? 2 : 1.2);
 
                 const transform = isDragging
                   ? `translate(${dragState.dx}px, ${dragState.dy - 18}px) rotate(${
@@ -802,8 +782,8 @@ function GameTable({
         <div className="modal-backdrop">
           <div className="result-modal">
             <span className="result-kicker">HAND {handResult.handNumber} COMPLETE</span>
-            <h2 className={`result-title team-${handResult.winnerTeam}`}>
-              Team {handResult.winnerTeam} Wins the Hand!
+            <h2 className="result-title">
+              {handResult.winnerTeam === myTeam ? "You Win the Hand!" : "Opponents Win the Hand"}
             </h2>
             {handResult.kotType === "hakem_kot" && (
               <span className="kot-badge mega">HAKEM KOT! +3 PTS</span>
@@ -817,13 +797,13 @@ function GameTable({
               <div>
                 <span className="rs-label">Tricks</span>
                 <span className="rs-val">
-                  {handResult.tricksWon.A} – {handResult.tricksWon.B}
+                  {handResult.tricksWon[myTeam]} – {handResult.tricksWon[oppTeam]}
                 </span>
               </div>
               <div>
-                <span className="rs-label">Match Score</span>
+                <span className="rs-label">Score</span>
                 <span className="rs-val">
-                  A: {handResult.matchScore.A} | B: {handResult.matchScore.B}
+                  {handResult.matchScore[myTeam]} – {handResult.matchScore[oppTeam]}
                 </span>
               </div>
             </div>
@@ -871,8 +851,8 @@ function GameTable({
             <span className="result-kicker">
               {matchWinner === myTeam ? "VICTORY!" : "MATCH COMPLETE"}
             </span>
-            <h2 className={`result-title team-${matchWinner}`}>
-              Team {matchWinner} Are the Champions!
+            <h2 className="result-title">
+              {matchWinner === myTeam ? "Champions!" : "Match Over"}
             </h2>
             <p className="victory-names">
               {matchWinner === "A"
@@ -882,12 +862,12 @@ function GameTable({
 
             <div className="result-score-grid">
               <div>
-                <span className="rs-label">Team A</span>
-                <span className="rs-val">{game.matchScore.A}</span>
+                <span className="rs-label">US</span>
+                <span className="rs-val">{game.matchScore[myTeam]}</span>
               </div>
               <div>
-                <span className="rs-label">Team B</span>
-                <span className="rs-val">{game.matchScore.B}</span>
+                <span className="rs-label">THEM</span>
+                <span className="rs-val">{game.matchScore[oppTeam]}</span>
               </div>
             </div>
 
@@ -912,7 +892,7 @@ function GameTable({
         <div className="modal-backdrop" onClick={clickWrap(() => setShowHistory(false))}>
           <div className="result-modal history-modal" onClick={(e) => e.stopPropagation()}>
             <div className="history-head">
-              <h3>Match Hand History</h3>
+              <h3>Hand History</h3>
               <button
                 type="button"
                 className="hud-btn"
@@ -932,7 +912,7 @@ function GameTable({
                       {SUIT_META[h.trumpSuit]?.symbol}
                     </span>
                     <span className="h-info">
-                      <strong>Team {h.winnerTeam}</strong> ({h.tricksWon.A}-{h.tricksWon.B})
+                      <strong>{h.winnerTeam === myTeam ? "US" : "THEM"}</strong> ({h.tricksWon[myTeam]}-{h.tricksWon[oppTeam]})
                       {h.kotType === "hakem_kot"
                         ? " • Hakem Kot!"
                         : h.kotType === "kot"
