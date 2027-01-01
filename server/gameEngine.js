@@ -180,7 +180,7 @@ function selectTrump(game, seat, suit) {
   if (seat !== game.hakemSeat) {
     return { ok: false, error: "Only the Hakem can choose the trump suit." };
   }
-  if (!SUITS.includes(suit)) {
+  if (typeof suit !== "string" || !SUITS.includes(suit)) {
     return { ok: false, error: "Invalid trump suit." };
   }
 
@@ -230,6 +230,9 @@ function playCard(game, seat, cardId) {
   if (game.currentTurnSeat !== seat) {
     return { ok: false, error: "It is not your turn." };
   }
+  if (typeof cardId !== "string" || !cardId) {
+    return { ok: false, error: "Invalid card." };
+  }
 
   const hand = game.hands[seat];
   const cardIndex = hand.findIndex((c) => c.id === cardId);
@@ -269,7 +272,7 @@ function playCard(game, seat, cardId) {
 
 function finishTrick(room) {
   const game = room.game;
-  if (!game) return;
+  if (!game || !game.lastTrick) return;
 
   const lastResult = game.lastTrick;
   game.currentTrick = [];

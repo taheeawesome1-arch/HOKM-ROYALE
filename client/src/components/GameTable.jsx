@@ -62,7 +62,12 @@ function GameTable({
   const prevHandNumberRef = useRef(game.handNumber);
   const seenCardIdsRef = useRef(new Set());
   const dealTimerRef = useRef(null);
+  const dealStartTimerRef = useRef(null);
+  const dealEndTimerRef = useRef(null);
+  const isShufflingRef = useRef(isShuffling);
   const prevBannerRef = useRef(null);
+
+  isShufflingRef.current = isShuffling;
 
   const bottomSeat = mySeat ?? game.mySeat ?? 0;
   const seatPositions = {
@@ -102,11 +107,17 @@ function GameTable({
     return alreadyOnServer ? game.currentTrick : [...game.currentTrick, pendingPlay];
   })();
 
-  // Unlock browser audio on first tap/click anywhere on the screen
+  // Unlock browser audio on first tap/click anywhere on the screen (iOS + Android)
   useEffect(() => {
     const unlock = () => soundEngine.unlock();
     window.addEventListener("pointerdown", unlock, { once: true });
-    return () => window.removeEventListener("pointerdown", unlock);
+    window.addEventListener("touchend", unlock, { once: true });
+    window.addEventListener("click", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchend", unlock);
+      window.removeEventListener("click", unlock);
+    };
   }, []);
 
   // Clear pending card once the server confirms it in currentTrick or advances the phase
@@ -115,7 +126,11 @@ function GameTable({
     const confirmed = game.currentTrick.some((p) => p.card.id === pendingPlay.card.id);
     if (confirmed || game.phase !== "playing" || game.currentTrick.length === 0) {
       setPendingPlay(null);
+      return;
     }
+    // Safety net: if server rejects silently or drops packet, restore card after 3s
+    const safety = setTimeout(() => setPendingPlay(null), 3000);
+    return () => clearTimeout(safety);
   }, [game.currentTrick, game.phase, pendingPlay]);
 
   // Brief shuffle riffle animation & sound when a new game or Ace Draw starts
@@ -141,21 +156,35 @@ function GameTable({
     }
   }, [game.phase, game.handNumber]);
 
-  // SEQUENTIAL ONE-BY-ONE CARD DEALING (builds suspense for every single card!)
+  // SEQUENTIAL ONE-BY-ONE CARD DEALING
   useEffect(() => {
-    const isFreshHand = game.handNumber !== prevHandNumberRef.current;
-    if (isFreshHand) {
-      prevHandNumberRef.current = game.handNumber;
-      seenCardIdsRef.current = new Set();
-      setDealtIds(new Set());
-      setNewestDealtId(null);
-    }
-
-    if (game.phase === "ace_draw" || myHand.length === 0) {
+    const clearDealTimers = () => {
+      if (dealStartTimerRef.current) {
+        clearTimeout(dealStartTimerRef.current);
+        dealStartTimerRef.current = null;
+      }
       if (dealTimerRef.current) {
         clearInterval(dealTimerRef.current);
         dealTimerRef.current = null;
       }
+      if (dealEndTimerRef.current) {
+        clearTimeout(dealEndTimerRef.current);
+        dealEndTimerRef.current = null;
+      }
+    };
+
+    const isFreshHand = game.handNumber !== prevHandNumberRef.current;
+    if (isFreshHand) {
+      prevHandNumberRef.current = game.handNumber;
+      clearDealTimers();
+      seenCardIdsRef.current = new Set();
+      setDealtIds(new Set());
+      setNewestDealtId(null);
+      setIsDealing(false);
+    }
+
+    if (game.phase === "ace_draw" || myHand.length === 0) {
+      clearDealTimers();
       setIsDealing(false);
       return;
     }
@@ -167,7 +196,19 @@ function GameTable({
     // Mark them as seen right away so re-renders don't restart the sequence
     newCards.forEach((c) => seenCardIdsRef.current.add(c.id));
 
-    // Deal them one by one
+    // If reconnecting mid-hand during "playing" with > 5 unseen cards, show immediately
+    if (
+      game.phase === "playing" &&
+      seenCardIdsRef.current.size === myHand.length &&
+      myHand.length > 5 &&
+      dealtIds.size === 0
+    ) {
+      setDealtIds(new Set(myHand.map((c) => c.id)));
+      setIsDealing(false);
+      setNewestDealtId(null);
+      return;
+    }
+
     const queue = newCards.map((c) => c.id);
     let idx = 0;
     setIsDealing(true);
@@ -175,10 +216,7 @@ function GameTable({
     const dealOne = () => {
       const nextId = queue[idx];
       if (!nextId) {
-        if (dealTimerRef.current) {
-          clearInterval(dealTimerRef.current);
-          dealTimerRef.current = null;
-        }
+        clearDealTimers();
         setIsDealing(false);
         setNewestDealtId(null);
         return;
@@ -193,15 +231,13 @@ function GameTable({
       idx += 1;
     };
 
-    // Wait briefly for the shuffle animation if it's currently running
-    const startDelay = isShuffling ? 700 : 120;
-    const startTimer = setTimeout(() => {
+    const startDelay = isShufflingRef.current ? 700 : 120;
+    dealStartTimerRef.current = setTimeout(() => {
       dealOne();
       if (queue.length > 1) {
         dealTimerRef.current = setInterval(() => {
           if (idx >= queue.length) {
-            clearInterval(dealTimerRef.current);
-            dealTimerRef.current = null;
+            clearDealTimers();
             setIsDealing(false);
             setNewestDealtId(null);
           } else {
@@ -209,7 +245,7 @@ function GameTable({
           }
         }, DEAL_STEP_MS);
       } else {
-        setTimeout(() => {
+        dealEndTimerRef.current = setTimeout(() => {
           setIsDealing(false);
           setNewestDealtId(null);
         }, DEAL_STEP_MS);
@@ -217,13 +253,9 @@ function GameTable({
     }, startDelay);
 
     return () => {
-      clearTimeout(startTimer);
-      if (dealTimerRef.current) {
-        clearInterval(dealTimerRef.current);
-        dealTimerRef.current = null;
-      }
+      clearDealTimers();
     };
-  }, [myHand, game.handNumber, game.phase, isShuffling]);
+  }, [myHand, game.handNumber, game.phase]);
 
   // Sound when any opponent's card hits the central table
   useEffect(() => {
@@ -368,14 +400,13 @@ function GameTable({
     if (!isMyTurn || !legalSet.has(card.id) || pendingPlay) return;
     soundEngine.unlock();
     soundEngine.playCardPlace();
-    // Show the card on the rug IMMEDIATELY with zero server lag
     setPendingPlay({ seat: bottomSeat, card });
     onPlayCard(card.id, () => setPendingPlay(null));
   }
 
-  // DRAG ONLY — player drags a card upward onto the rug to play it
+  // DRAG UP TO PLAY — multi-touch guarded & mobile friendly
   function handleCardPointerDown(e, card) {
-    if (!isMyTurn || !legalSet.has(card.id) || pendingPlay) return;
+    if (!isMyTurn || !legalSet.has(card.id) || pendingPlay || dragRef.current) return;
     soundEngine.unlock();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const start = {
@@ -407,7 +438,7 @@ function GameTable({
     dragRef.current = null;
     setDragState(null);
 
-    if (dy < -48) {
+    if (dy < -42) {
       triggerPlay(card);
     }
   }
@@ -744,6 +775,7 @@ function GameTable({
                     style={{
                       transform,
                       zIndex: isDragging ? 999 : idx + 1,
+                      touchAction: "none",
                     }}
                   >
                     <PlayingCard

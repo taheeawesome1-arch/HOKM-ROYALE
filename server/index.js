@@ -16,8 +16,11 @@ const {
 } = require("./gameEngine");
 
 // Reads your live website URL online; stays open (*) while testing locally
+// Automatically strips any trailing slash so CORS never blocks mobile browsers
 const ALLOWED_ORIGINS = process.env.CLIENT_ORIGIN
-  ? process.env.CLIENT_ORIGIN.split(",").map((url) => url.trim()).filter(Boolean)
+  ? process.env.CLIENT_ORIGIN.split(",")
+      .map((url) => url.trim().replace(/\/+$/, ""))
+      .filter(Boolean)
   : "*";
 
 const app = express();
@@ -34,10 +37,16 @@ const io = new Server(server, {
     origin: ALLOWED_ORIGINS,
     methods: ["GET", "POST"],
   },
+  pingInterval: 15000,
+  pingTimeout: 25000,
 });
 
 const rooms = new Map();
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function safeCb(cb) {
+  return typeof cb === "function" ? cb : () => {};
+}
 
 function generateRoomCode() {
   let code = "";
@@ -138,7 +147,8 @@ io.on("connection", (socket) => {
   console.log("Player connected:", socket.id);
 
   // CREATE A PRIVATE ROOM
-  socket.on("create_room", (payload = {}, callback = () => {}) => {
+  socket.on("create_room", (payload = {}, callback) => {
+    const cb = safeCb(callback);
     detachSocketFromOldRoom(socket);
 
     const code = generateRoomCode();
@@ -173,7 +183,7 @@ io.on("connection", (socket) => {
     socket.join(code);
     console.log(`Room ${code} created by ${player.name} (First to ${targetScore})`);
 
-    callback({
+    cb({
       ok: true,
       code,
       playerToken: token,
@@ -185,12 +195,13 @@ io.on("connection", (socket) => {
   });
 
   // JOIN (OR RECONNECT TO) A ROOM
-  socket.on("join_room", (payload = {}, callback = () => {}) => {
+  socket.on("join_room", (payload = {}, callback) => {
+    const cb = safeCb(callback);
     const code = String(payload.code || "").trim().toUpperCase();
     const room = rooms.get(code);
 
     if (!room) {
-      return callback({ ok: false, error: "Room not found. Check the 6-character code." });
+      return cb({ ok: false, error: "Room not found. Check the 6-character code." });
     }
 
     if (room.cleanupTimer) {
@@ -222,7 +233,7 @@ io.on("connection", (socket) => {
       console.log(`${existing.name} reconnected to room ${code} (seat ${existing.seat})`);
 
       const gameView = room.game ? getPlayerView(room, existing.token) : null;
-      callback({
+      cb({
         ok: true,
         code,
         playerToken: existing.token,
@@ -237,7 +248,7 @@ io.on("connection", (socket) => {
     }
 
     if (room.players.length >= 4) {
-      return callback({ ok: false, error: "This room is already full (4/4 players)." });
+      return cb({ ok: false, error: "This room is already full (4/4 players)." });
     }
 
     detachSocketFromOldRoom(socket);
@@ -261,7 +272,7 @@ io.on("connection", (socket) => {
     socket.join(code);
     console.log(`${player.name} joined room ${code} (seat ${seat})`);
 
-    callback({
+    cb({
       ok: true,
       code,
       playerToken: token,
@@ -273,51 +284,54 @@ io.on("connection", (socket) => {
   });
 
   // TOGGLE READY STATUS
-  socket.on("toggle_ready", (callback = () => {}) => {
+  socket.on("toggle_ready", (callback) => {
+    const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return callback({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "You are not in a room." });
 
     const { room, player } = found;
     if (room.phase !== "lobby") {
-      return callback({ ok: false, error: "Game already started." });
+      return cb({ ok: false, error: "Game already started." });
     }
 
     player.ready = !player.ready;
     broadcastRoom(room);
-    callback({ ok: true, ready: player.ready });
+    cb({ ok: true, ready: player.ready });
   });
 
   // START MATCH (Host only, all 4 ready & connected)
-  socket.on("start_game", (callback = () => {}) => {
+  socket.on("start_game", (callback) => {
+    const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return callback({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "You are not in a room." });
 
     const { room, player } = found;
     if (player.token !== room.hostToken) {
-      return callback({ ok: false, error: "Only the host can start the game." });
+      return cb({ ok: false, error: "Only the host can start the game." });
     }
     if (room.players.length !== 4) {
-      return callback({ ok: false, error: "Need 4 players to start." });
+      return cb({ ok: false, error: "Need 4 players to start." });
     }
     if (!room.players.every((p) => p.ready && p.connected)) {
-      return callback({ ok: false, error: "All 4 players must be ready and online." });
+      return cb({ ok: false, error: "All 4 players must be ready and online." });
     }
 
     launchMatch(room);
     console.log(`Room ${room.code}: Match started!`);
-    callback({ ok: true });
+    cb({ ok: true });
   });
 
   // HAKEM CHOOSES TRUMP SUIT
-  socket.on("select_trump", (payload = {}, callback = () => {}) => {
+  socket.on("select_trump", (payload = {}, callback) => {
+    const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return callback({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "You are not in a room." });
 
     const { room, player } = found;
-    if (!room.game) return callback({ ok: false, error: "No active game." });
+    if (!room.game) return cb({ ok: false, error: "No active game." });
 
     const res = selectTrump(room.game, player.seat, payload.suit);
-    if (!res.ok) return callback(res);
+    if (!res.ok) return cb(res);
 
     io.to(room.code).emit("trump_declared", {
       suit: res.trumpSuit,
@@ -326,27 +340,32 @@ io.on("connection", (socket) => {
     });
     broadcastGameState(room);
     console.log(`Room ${room.code}: Trump declared as ${res.trumpSuit}`);
-    callback({ ok: true });
+    cb({ ok: true });
   });
 
   // PLAY A CARD
-  socket.on("play_card", (payload = {}, callback = () => {}) => {
+  socket.on("play_card", (payload = {}, callback) => {
+    const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return callback({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "You are not in a room." });
 
     const { room, player } = found;
     const game = room.game;
-    if (!game) return callback({ ok: false, error: "No active game." });
+    if (!game) return cb({ ok: false, error: "No active game." });
 
     const res = playCard(game, player.seat, payload.cardId);
-    if (!res.ok) return callback(res);
+    if (!res.ok) return cb(res);
 
     // Immediately show the played card to everyone
     broadcastGameState(room);
-    callback({ ok: true });
+    cb({ ok: true });
 
     // If that was the 4th card, pause briefly so everyone sees the winning trick
     if (res.trickComplete) {
+      if (game.timers.trick) {
+        clearTimeout(game.timers.trick);
+        game.timers.trick = null;
+      }
       game.timers.trick = setTimeout(() => {
         if (!rooms.has(room.code) || room.game !== game) return;
         finishTrick(room);
@@ -356,44 +375,47 @@ io.on("connection", (socket) => {
   });
 
   // START NEXT HAND (after hand_over)
-  socket.on("next_hand", (callback = () => {}) => {
+  socket.on("next_hand", (callback) => {
+    const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return callback({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "You are not in a room." });
 
     const { room, player } = found;
     if (!room.game || room.game.phase !== "hand_over") {
-      return callback({ ok: false, error: "Hand is not over yet." });
+      return cb({ ok: false, error: "Hand is not over yet." });
     }
     if (player.token !== room.hostToken) {
-      return callback({ ok: false, error: "Only the host can start the next hand." });
+      return cb({ ok: false, error: "Only the host can start the next hand." });
     }
 
     startNextHand(room.game);
     broadcastGameState(room);
-    callback({ ok: true });
+    cb({ ok: true });
   });
 
   // PLAY AGAIN / REMATCH (after match_over)
-  socket.on("rematch", (callback = () => {}) => {
+  socket.on("rematch", (callback) => {
+    const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return callback({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "You are not in a room." });
 
     const { room, player } = found;
     if (!room.game || room.game.phase !== "match_over") {
-      return callback({ ok: false, error: "Match is not over yet." });
+      return cb({ ok: false, error: "Match is not over yet." });
     }
     if (player.token !== room.hostToken) {
-      return callback({ ok: false, error: "Only the host can start a rematch." });
+      return cb({ ok: false, error: "Only the host can start a rematch." });
     }
 
     launchMatch(room);
-    callback({ ok: true });
+    cb({ ok: true });
   });
 
   // LEAVE ROOM
-  socket.on("leave_room", (callback = () => {}) => {
+  socket.on("leave_room", (callback) => {
+    const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return callback({ ok: true });
+    if (!found) return cb({ ok: true });
 
     const { room, player } = found;
     socket.leave(room.code);
@@ -421,7 +443,7 @@ io.on("connection", (socket) => {
       broadcastRoom(room);
     }
 
-    callback({ ok: true });
+    cb({ ok: true });
   });
 
   // HANDLE DISCONNECT (reserve seat & cards so they can reconnect!)
