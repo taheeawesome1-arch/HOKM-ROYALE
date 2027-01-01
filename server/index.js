@@ -31,7 +31,7 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-   origin: ALLOWED_ORIGINS, 
+    origin: ALLOWED_ORIGINS,
     methods: ["GET", "POST"],
   },
 });
@@ -77,6 +77,7 @@ function getPublicRoom(room) {
   return {
     code: room.code,
     phase: room.phase,
+    targetScore: room.targetScore || 7,
     players: seats,
     playerCount: room.players.length,
     allReady:
@@ -156,10 +157,13 @@ io.on("connection", (socket) => {
       connected: true,
     };
 
+    const targetScore = Number(payload.targetScore) === 3 ? 3 : 7;
+
     const room = {
       code,
       hostToken: token,
       phase: "lobby",
+      targetScore,
       players: [player],
       game: null,
       cleanupTimer: null,
@@ -167,7 +171,7 @@ io.on("connection", (socket) => {
 
     rooms.set(code, room);
     socket.join(code);
-    console.log(`Room ${code} created by ${player.name}`);
+    console.log(`Room ${code} created by ${player.name} (First to ${targetScore})`);
 
     callback({
       ok: true,

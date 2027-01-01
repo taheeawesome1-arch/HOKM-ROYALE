@@ -3,7 +3,7 @@ const crypto = require("crypto");
 // 🎨 / ⚙️ EASY RULE CUSTOMIZATION — tweak any of these numbers anytime!
 const RULES = {
   TRICKS_TO_WIN_HAND: 7,     // First team to 7 tricks wins the hand
-  TARGET_MATCH_SCORE: 7,     // First team to 7 points wins the match
+  TARGET_MATCH_SCORE: 7,     // Default if room doesn't specify (3 or 7)
   POINTS_NORMAL: 1,          // Standard hand win
   POINTS_KOT: 2,             // Win 7-0 (Kot)
   POINTS_HAKEM_KOT: 3,       // Win 7-0 against the Hakem's team (Hakem Kot)
@@ -109,6 +109,7 @@ function dealRemainingEight(game) {
 
 function createMatch(room) {
   const { hakemSeat, aceDraw } = runAceDraw();
+  const targetScore = Number(room.targetScore) === 3 ? 3 : RULES.TARGET_MATCH_SCORE;
 
   const game = {
     phase: "ace_draw", // ace_draw | choosing_trump | playing | hand_over | match_over
@@ -117,6 +118,7 @@ function createMatch(room) {
     dealerSeat: (hakemSeat + (4 - RULES.TURN_STEP)) % 4,
     trumpSuit: null,
     currentTurnSeat: hakemSeat,
+    targetScore,
     matchScore: { A: 0, B: 0 },
     tricksWon: { A: 0, B: 0 },
     deck: [],
@@ -312,7 +314,8 @@ function finishTrick(room) {
     game.handResult = handSummary;
     game.hakemSeat = nextHakemSeat;
 
-    if (game.matchScore[winnerTeam] >= RULES.TARGET_MATCH_SCORE) {
+    const target = game.targetScore || RULES.TARGET_MATCH_SCORE;
+    if (game.matchScore[winnerTeam] >= target) {
       game.phase = "match_over";
     } else {
       game.phase = "hand_over";
@@ -344,7 +347,7 @@ function getPlayerView(room, viewerToken) {
     trumpDeclaredAt: game.trumpDeclaredAt,
     currentTurnSeat: game.currentTurnSeat,
     matchScore: { ...game.matchScore },
-    targetScore: RULES.TARGET_MATCH_SCORE,
+    targetScore: game.targetScore || RULES.TARGET_MATCH_SCORE,
     tricksWon: { ...game.tricksWon },
     tricksToWinHand: RULES.TRICKS_TO_WIN_HAND,
     currentTrick: game.currentTrick,
