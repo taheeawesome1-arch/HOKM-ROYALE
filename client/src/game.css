@@ -560,7 +560,6 @@
 
 .trick-card-slot {
   position: absolute;
-  will-change: transform;
 }
 
 .trick-from-bottom {
@@ -765,14 +764,14 @@
   font-weight: 600;
 }
 
-/* PLAYING CARDS — BIGGER CRISP SVG CARDS */
+/* PLAYING CARDS — CRISP SVG RENDERING (NO BLUR) */
 .playing-card {
   position: relative;
   border-radius: 10px;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
   transition: box-shadow 0.12s ease, filter 0.12s ease;
   touch-action: none;
-  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .card-svg {
@@ -780,6 +779,9 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
+  shape-rendering: geometricPrecision;
+  image-rendering: -webkit-optimize-contrast;
+  transform: translateZ(0);
 }
 
 .card-xs { width: 38px; height: 53px; }
@@ -828,7 +830,6 @@
   transform-origin: bottom center;
   transition: transform 0.14s ease, margin 0.14s ease;
   flex-shrink: 0;
-  will-change: transform;
 }
 
 .hand-card-wrap:first-child {
