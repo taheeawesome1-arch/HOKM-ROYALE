@@ -13,6 +13,22 @@ function getInviteCodeFromUrl() {
   return (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 }
 
+function getLobbyStatus(room) {
+  if (room.allReady) return "Full house in Majeed Bagh — ready to deal!";
+  switch (room.playerCount) {
+    case 1:
+      return "Rolling out the rug in Majeed Bagh...";
+    case 2:
+      return "Half the table is here — bring the chai.";
+    case 3:
+      return "One last seat left on the rug!";
+    case 4:
+      return "Everyone's here — hit I'm Ready!";
+    default:
+      return "Waiting for players...";
+  }
+}
+
 function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [showEntry, setShowEntry] = useState(() => Boolean(getInviteCodeFromUrl() || getSaved("hokm_room")));
@@ -364,7 +380,14 @@ function App() {
 
     if (!player) {
       return (
-        <div className={`seat-card empty ${positionClass}`}>
+        <div
+          className={`seat-card empty ${positionClass}`}
+          style={{
+            background: "rgba(5, 18, 13, 0.84)",
+            border: "1px dashed rgba(212, 175, 55, 0.45)",
+            backdropFilter: "blur(6px)",
+          }}
+        >
           <div className="seat-avatar placeholder">?</div>
           <div className="seat-info">
             <span className="seat-name muted">Empty Seat</span>
@@ -380,6 +403,10 @@ function App() {
         className={`seat-card occupied ${positionClass} ${
           player.ready ? "is-ready" : ""
         } ${!player.connected ? "is-offline" : ""}`}
+        style={{
+          background: "rgba(5, 18, 13, 0.88)",
+          backdropFilter: "blur(6px)",
+        }}
       >
         <div className="seat-avatar">
           {player.avatar}
@@ -558,15 +585,31 @@ function App() {
               </div>
             </div>
 
-            <div className="waiting-table">
-              <div className="table-center-emblem">
+            <div
+              className="waiting-table"
+              style={{
+                background:
+                  "linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.25)), url('/rug.jpg') center / cover no-repeat",
+                border: "none",
+                outline: "none",
+                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
+              }}
+            >
+              <div
+                className="table-center-emblem"
+                style={{
+                  background: "rgba(5, 18, 13, 0.88)",
+                  border: "1px solid rgba(212, 175, 55, 0.55)",
+                  borderRadius: "18px",
+                  padding: "16px 28px",
+                  boxShadow: "0 14px 36px rgba(0, 0, 0, 0.6)",
+                  backdropFilter: "blur(6px)",
+                  textAlign: "center",
+                }}
+              >
                 <span className="emblem-suit">♦ ♠ ♥ ♣</span>
-                <span className="emblem-text">
-                  {room.allReady
-                    ? "Everyone Ready!"
-                    : `Waiting for ${
-                        room.playerCount < 4 ? "Players" : "Ready Check"
-                      }`}
+                <span className="emblem-text" style={{ color: "#f8e4a8", fontWeight: 700 }}>
+                  {getLobbyStatus(room)}
                 </span>
               </div>
 
