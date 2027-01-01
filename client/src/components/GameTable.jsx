@@ -119,7 +119,7 @@ function GameTable({
     }
   }, [game.phase, game.handNumber]);
 
-  // useEffect & animate only those cards flying into your hand
+  // Staggered card dealing into your hand
   useEffect(() => {
     const currentIds = new Set(myHand.map((c) => c.id));
     const prevIds = prevHandIdsRef.current;
@@ -283,7 +283,7 @@ function GameTable({
     onPlayCard(cardId, () => setSubmittingCard(null));
   }
 
-  // Click/tap OR drag a card upward to play it
+  // DRAG ONLY — player must drag a card upward onto the rug to play it
   function handleCardPointerDown(e, card) {
     if (!isMyTurn || !legalSet.has(card.id) || submittingCard) return;
     soundEngine.unlock();
@@ -313,12 +313,12 @@ function GameTable({
 
   function handleCardPointerUp(e) {
     if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
-    const { cardId, dx, dy } = dragRef.current;
+    const { cardId, dy } = dragRef.current;
     dragRef.current = null;
     setDragState(null);
 
-    const movedDistance = Math.hypot(dx, dy);
-    if (dy < -48 || movedDistance < 12) {
+    // Only play if dragged upward onto the rug (no tap/click-to-play)
+    if (dy < -48) {
       triggerPlay(cardId);
     }
   }
@@ -482,7 +482,7 @@ function GameTable({
         </div>
       )}
 
-      {/* MAIN EMERALD FELT TABLE */}
+      {/* MAIN RUG TABLE */}
       <main className="table-arena">
         <div className="felt-table">
           <div className="felt-shamseh" aria-hidden="true">
@@ -600,7 +600,7 @@ function GameTable({
         {game.phase === "playing" && !game.resolvingTrick && (
           <div className={`turn-banner ${isMyTurn ? "my-turn" : ""}`}>
             {isMyTurn
-              ? "Your turn — click or drag a highlighted card up to play!"
+              ? "Your turn — drag a highlighted card up onto the rug!"
               : `Waiting for ${currentTurnPlayer.name} to play...`}
           </div>
         )}
@@ -637,7 +637,7 @@ function GameTable({
                     }`}
                     style={{
                       transform,
-                      zIndex: isDragging ? 90 : idx + 1,
+                      zIndex: isDragging ? 999 : idx + 1,
                     }}
                   >
                     <PlayingCard

@@ -156,7 +156,7 @@
   background: rgba(239, 68, 68, 0.14);
 }
 
-/* ARENA & FELT TABLE */
+/* ARENA & PURE RUG TABLE (NO COLORED BORDERS) */
 .table-arena {
   flex: 1;
   display: flex;
@@ -171,40 +171,18 @@
 
 .felt-table {
   position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 440px;
   flex: 1;
-  border-radius: 20px;
+  border-radius: 16px;
   padding: 20px 24px;
-  /* Rich Crimson & Gold Woven Persian/Kashmiri Rug */
   background:
-    linear-gradient(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.22)),
+    linear-gradient(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.16)),
     url('/rug.jpg') center / cover no-repeat;
-   
-  
-
-
-
-
-
-
-
-
-
-
-
-
-
-  /* Triple woven rug border: gold trim, dark navy inner frame, crimson outer */
-  border: 6px solid #101f36;
-  outline: 3px solid #d4af37;
-  outline-offset: -12px;
-  box-shadow:
-    inset 0 0 0 18px rgba(16, 31, 54, 0.55),
-    inset 0 0 90px rgba(0, 0, 0, 0.68),
-    0 24px 60px rgba(0, 0, 0, 0.6),
-    0 0 0 4px #d4af37,
-    0 0 0 10px #3b0a12;
+  border: none;
+  outline: none;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   display: grid;
   grid-template-columns: minmax(150px, 220px) 1fr minmax(150px, 220px);
   grid-template-rows: auto 1fr auto;
@@ -212,24 +190,6 @@
   justify-items: center;
   overflow: hidden;
 }
-    
-    
-    
-  
-  
-  
-  
-  
-  
-
-
-
-
-
-
-
-
-
 
 .felt-shamseh {
   position: absolute;
@@ -588,32 +548,32 @@
 
 .trick-card-slot {
   position: absolute;
-  transition: transform 0.25s ease;
+  will-change: transform;
 }
 
 .trick-from-bottom {
   bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
-  animation: flyFromBottom 0.26s ease-out;
+  animation: flyFromBottom 0.14s ease-out;
 }
 .trick-from-top {
   top: 4px;
   left: 50%;
   transform: translateX(-50%);
-  animation: flyFromTop 0.26s ease-out;
+  animation: flyFromTop 0.16s ease-out;
 }
 .trick-from-left {
   left: 16px;
   top: 50%;
   transform: translateY(-50%) rotate(-8deg);
-  animation: flyFromLeft 0.26s ease-out;
+  animation: flyFromLeft 0.16s ease-out;
 }
 .trick-from-right {
   right: 16px;
   top: 50%;
   transform: translateY(-50%) rotate(8deg);
-  animation: flyFromRight 0.26s ease-out;
+  animation: flyFromRight 0.16s ease-out;
 }
 
 .trick-card-slot.is-winner {
@@ -622,19 +582,19 @@
 }
 
 @keyframes flyFromBottom {
-  from { transform: translate(-50%, 60px) scale(0.8); opacity: 0.3; }
+  from { transform: translate(-50%, 36px) scale(0.92); opacity: 0.75; }
   to { transform: translate(-50%, 0) scale(1); opacity: 1; }
 }
 @keyframes flyFromTop {
-  from { transform: translate(-50%, -60px) scale(0.8); opacity: 0.3; }
+  from { transform: translate(-50%, -36px) scale(0.92); opacity: 0.75; }
   to { transform: translate(-50%, 0) scale(1); opacity: 1; }
 }
 @keyframes flyFromLeft {
-  from { transform: translate(-60px, -50%) rotate(-20deg) scale(0.8); opacity: 0.3; }
+  from { transform: translate(-36px, -50%) rotate(-14deg) scale(0.92); opacity: 0.75; }
   to { transform: translate(0, -50%) rotate(-8deg) scale(1); opacity: 1; }
 }
 @keyframes flyFromRight {
-  from { transform: translate(60px, -50%) rotate(20deg) scale(0.8); opacity: 0.3; }
+  from { transform: translate(36px, -50%) rotate(14deg) scale(0.92); opacity: 0.75; }
   to { transform: translate(0, -50%) rotate(8deg) scale(1); opacity: 1; }
 }
 
@@ -749,8 +709,9 @@
   position: relative;
   border-radius: 10px;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  transition: box-shadow 0.12s ease, filter 0.12s ease;
   touch-action: none;
+  will-change: transform;
 }
 
 .card-svg {
@@ -781,13 +742,15 @@
   box-shadow: 0 0 26px rgba(244, 215, 123, 0.9);
 }
 
-/* MY HAND DOCK */
+/* MY HAND DOCK — ALWAYS ABOVE THE RUG SO DRAGGED CARDS STAY VISIBLE */
 .my-hand-dock {
+  position: relative;
+  z-index: 50;
   width: 100%;
   padding: 18px 8px 6px;
   display: flex;
   justify-content: center;
-  overflow-x: auto;
+  overflow: visible;
 }
 
 .my-hand-fan {
@@ -799,10 +762,12 @@
 }
 
 .hand-card-wrap {
+  position: relative;
   margin-left: -40px;
   transform-origin: bottom center;
-  transition: transform 0.16s ease, margin 0.16s ease;
+  transition: transform 0.14s ease, margin 0.14s ease;
   flex-shrink: 0;
+  will-change: transform;
 }
 
 .hand-card-wrap:first-child {
@@ -815,13 +780,14 @@
 }
 
 .hand-card-wrap.is-dragging {
-  transition: none;
+  transition: none !important;
+  z-index: 999 !important;
   cursor: grabbing;
 }
 
 .hand-card-wrap.is-submitting {
-  opacity: 0.45;
-  transform: translateY(-34px) scale(0.92) !important;
+  opacity: 0.7;
+  transform: translateY(-34px) scale(0.95) !important;
 }
 
 /* MODALS (HAND OVER / MATCH OVER / HISTORY) */
@@ -988,7 +954,7 @@
 @media (max-width: 820px) {
   .felt-table {
     min-height: 360px;
-    border-radius: 26px;
+    border-radius: 16px;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto auto 1fr auto;
     padding: 12px;
