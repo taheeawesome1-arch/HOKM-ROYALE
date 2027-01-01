@@ -290,11 +290,17 @@ function App() {
     );
   }
 
-  // FIRST SCREEN: QUOTE + PLAY HERE ONLY
+  // FIRST SCREEN: QUOTE + PLAY HERE ONLY (WITH PLAYING CARDS BACKGROUND)
   if (!room && !showEntry) {
     return (
-      <div className="app-shell">
-        <div className="bg-pattern" aria-hidden="true" />
+      <div
+        className="app-shell"
+        style={{
+          minHeight: "100vh",
+          background:
+            "linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.68)), url('/intro-bg.jpg') center / cover no-repeat",
+        }}
+      >
         <main
           className="main-area"
           style={{
@@ -315,7 +321,7 @@ function App() {
               lineHeight: 1.35,
               maxWidth: "760px",
               color: "#f8e4a8",
-              textShadow: "0 6px 24px rgba(0,0,0,0.65)",
+              textShadow: "0 6px 24px rgba(0,0,0,0.85)",
               margin: 0,
             }}
           >
@@ -332,6 +338,7 @@ function App() {
               fontSize: "1.1rem",
               letterSpacing: "0.06em",
               textTransform: "uppercase",
+              boxShadow: "0 10px 28px rgba(0,0,0,0.5)",
             }}
             onClick={() => setShowEntry(true)}
           >
