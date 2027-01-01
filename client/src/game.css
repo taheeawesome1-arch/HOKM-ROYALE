@@ -408,7 +408,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 240px;
+  min-height: 260px;
 }
 
 /* ACE DRAW — DARK PILL SO TEXT POPS CLEARLY OVER THE RUG */
@@ -537,8 +537,8 @@
 /* TRICK PLAY ZONE */
 .trick-zone {
   position: relative;
-  width: 260px;
-  height: 230px;
+  width: 280px;
+  height: 250px;
   display: grid;
   place-items: center;
 }
@@ -576,13 +576,13 @@
   animation: flyFromTop 0.16s ease-out;
 }
 .trick-from-left {
-  left: 16px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%) rotate(-8deg);
   animation: flyFromLeft 0.16s ease-out;
 }
 .trick-from-right {
-  right: 16px;
+  right: 14px;
   top: 50%;
   transform: translateY(-50%) rotate(8deg);
   animation: flyFromRight 0.16s ease-out;
@@ -765,7 +765,7 @@
   font-weight: 600;
 }
 
-/* PLAYING CARDS */
+/* PLAYING CARDS — BIGGER CRISP SVG CARDS */
 .playing-card {
   position: relative;
   border-radius: 10px;
@@ -783,8 +783,8 @@
 }
 
 .card-xs { width: 38px; height: 53px; }
-.card-md { width: 78px; height: 109px; }
-.card-lg { width: 98px; height: 137px; }
+.card-md { width: 92px; height: 129px; }
+.card-lg { width: 114px; height: 160px; }
 
 .playing-card.is-playable {
   cursor: grab;
@@ -819,12 +819,12 @@
   align-items: flex-end;
   justify-content: center;
   padding: 8px 34px 12px;
-  min-height: 158px;
+  min-height: 180px;
 }
 
 .hand-card-wrap {
   position: relative;
-  margin-left: -40px;
+  margin-left: -46px;
   transform-origin: bottom center;
   transition: transform 0.14s ease, margin 0.14s ease;
   flex-shrink: 0;
@@ -1025,7 +1025,7 @@
   .tbl-pos-top { grid-column: 1 / 3; grid-row: 1; }
   .tbl-pos-left { grid-column: 1; grid-row: 2; justify-self: start; }
   .tbl-pos-right { grid-column: 2; grid-row: 2; justify-self: end; }
-  .table-center-stage { grid-column: 1 / 3; grid-row: 3; min-height: 195px; }
+  .table-center-stage { grid-column: 1 / 3; grid-row: 3; min-height: 210px; }
   .tbl-pos-bottom { grid-column: 1 / 3; grid-row: 4; }
 
   .opp-hand { display: none; }
@@ -1034,17 +1034,17 @@
   .player-avatar-wrap { width: 32px; height: 32px; }
   .player-name { font-size: 0.78rem; }
 
-  .trick-zone { width: 220px; height: 190px; }
-  .card-md { width: 64px; height: 90px; }
-  .card-lg { width: 78px; height: 109px; }
+  .trick-zone { width: 240px; height: 210px; }
+  .card-md { width: 76px; height: 106px; }
+  .card-lg { width: 92px; height: 129px; }
 
   .my-hand-fan {
     padding: 8px 14px 10px;
-    min-height: 132px;
+    min-height: 150px;
   }
 
   .hand-card-wrap {
-    margin-left: -42px;
+    margin-left: -48px;
   }
 }
 
