@@ -1047,6 +1047,10 @@
   .hand-card-wrap {
     margin-left: -48px;
   }
+
+  .tbl-goldflake {
+    width: 38px;
+  }
 }
 
 /* MUTE BUTTON */
@@ -1165,4 +1169,41 @@
 .victory-modal {
   position: relative;
   z-index: 152;
+}
+
+/* GOLD FLAKE PACK + 2 LOOSE CIGARETTES RESTING ON THE RUG */
+.tbl-goldflake {
+  position: absolute;
+  width: 54px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(3px 5px 5px rgba(0, 0, 0, 0.65));
+  z-index: 2;
+  opacity: 0.96;
+  transition: transform 0.2s ease;
+}
+
+.tbl-pos-bottom .tbl-goldflake {
+  right: -62px;
+  bottom: 2px;
+  transform: rotate(14deg);
+}
+
+.tbl-pos-top .tbl-goldflake {
+  left: -62px;
+  top: 4px;
+  transform: rotate(-18deg);
+}
+
+.tbl-pos-left .tbl-goldflake {
+  right: -56px;
+  top: -10px;
+  transform: rotate(24deg);
+}
+
+.tbl-pos-right .tbl-goldflake {
+  left: -56px;
+  bottom: -10px;
+  transform: rotate(-16deg);
 }
