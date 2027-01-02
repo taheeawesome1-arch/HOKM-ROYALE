@@ -17,6 +17,23 @@ const SUIT_META = {
   D: { symbol: "♦", label: "Diamonds", cssClass: "suit-red" },
 };
 
+const SUIT_SORT_ORDER = { C: 0, H: 1, D: 2, S: 3 };
+const RANK_SORT_ORDER = {
+  "2": 2,
+  "3": 3,
+  "4": 4,
+  "5": 5,
+  "6": 6,
+  "7": 7,
+  "8": 8,
+  "9": 9,
+  "10": 10,
+  J: 11,
+  Q: 12,
+  K: 13,
+  A: 14,
+};
+
 const CONFETTI_PIECES = Array.from({ length: 36 }, (_, i) => ({
   id: i,
   left: `${(i * 2.85 + (i % 5) * 1.1) % 98}%`,
@@ -55,6 +72,7 @@ function GameTable({
   onLeaveRoom,
 }) {
   const [showHistory, setShowHistory] = useState(false);
+  const [sortHand, setSortHand] = useState(false);
   const [revealedDrawCount, setRevealedDrawCount] = useState(0);
   const [pendingPlay, setPendingPlay] = useState(null);
   const [dragState, setDragState] = useState(null);
@@ -108,10 +126,17 @@ function GameTable({
   const oppTeam = myTeam === "A" ? "B" : "A";
   const myHand = game.myHand || [];
 
-  const visibleHand = myHand.filter((c) => {
-    if (pendingPlay && c.id === pendingPlay.card.id) return false;
-    return dealtIds.has(c.id);
-  });
+  const visibleHand = myHand
+    .filter((c) => {
+      if (pendingPlay && c.id === pendingPlay.card.id) return false;
+      return dealtIds.has(c.id);
+    })
+    .sort((a, b) => {
+      if (!sortHand) return 0;
+      const suitDiff = (SUIT_SORT_ORDER[a.suit] ?? 9) - (SUIT_SORT_ORDER[b.suit] ?? 9);
+      if (suitDiff !== 0) return suitDiff;
+      return (RANK_SORT_ORDER[b.rank] ?? 0) - (RANK_SORT_ORDER[a.rank] ?? 0);
+    });
 
   const displayedTrick = (() => {
     if (!pendingPlay) return game.currentTrick;
@@ -375,7 +400,6 @@ function GameTable({
       : null;
 
   const legalSet = new Set(game.legalCardIds || []);
-  const ledSuit = displayedTrick.length > 0 ? displayedTrick[0].card.suit : null;
   const winningPlayCardId = game.resolvingTrick && game.lastTrick?.winningCard?.id;
   const winningTrickPlayer =
     game.resolvingTrick && game.lastTrick ? getPlayer(game.lastTrick.winnerSeat) : null;
@@ -676,12 +700,6 @@ function GameTable({
               game.phase === "hand_over" ||
               game.phase === "match_over") && (
               <div className="trick-zone">
-                {ledSuit && !game.resolvingTrick && (
-                  <div className={`led-pill ${SUIT_META[ledSuit].cssClass}`}>
-                    Led: {SUIT_META[ledSuit].symbol} {SUIT_META[ledSuit].label}
-                  </div>
-                )}
-
                 <div
                   className={`trick-cards-group ${isGathering ? "is-gathering" : ""} ${
                     sweepTarget ? `sweep-to-${sweepTarget}` : ""
@@ -729,6 +747,15 @@ function GameTable({
         {/* MY HAND AT THE BOTTOM */}
         {game.phase !== "ace_draw" && (
           <section className="my-hand-dock" aria-label="Your cards">
+            <button
+              type="button"
+              className={`hand-sort-btn ${sortHand ? "is-active" : ""}`}
+              onClick={clickWrap(() => setSortHand((prev) => !prev))}
+              title="Sort cards: Clubs, Hearts, Diamonds, Spades"
+              aria-label="Sort cards"
+            >
+              ⇅
+            </button>
             <div className="my-hand-fan">
               {visibleHand.map((card, idx) => {
                 const count = visibleHand.length;
