@@ -60,13 +60,20 @@ function getNaturalCardJitter(cardId) {
   return { rot, dx, dy };
 }
 
-function Matchsticks({ count }) {
+function Matchsticks({ count, playerName }) {
   if (!count || count <= 0) return null;
   const shown = Math.min(count, 13);
+  const label = `${playerName ? `${playerName}: ` : ""}${count} ${
+    count === 1 ? "trick won" : "tricks won"
+  }`;
   return (
-    <div className="tbl-matchsticks" aria-label={`${count} tricks won`}>
+    <div className="tbl-matchsticks" aria-label={label} title={label}>
       {Array.from({ length: shown }).map((_, i) => (
-        <span key={i} className="matchstick" style={{ "--ms-rot": `${((i % 3) - 1) * 5}deg` }} />
+        <span
+          key={i}
+          className="matchstick"
+          style={{ "--ms-rot": `${((i % 3) - 1) * 5}deg` }}
+        />
       ))}
     </div>
   );
@@ -99,6 +106,7 @@ function GameTable({
   const [isGathering, setIsGathering] = useState(false);
   const [sweepTarget, setSweepTarget] = useState(null);
   const [cardDrops, setCardDrops] = useState({});
+  const [seatTrickCounts, setSeatTrickCounts] = useState([0, 0, 0, 0]);
 
   const dragRef = useRef(null);
   const copyTimerRef = useRef(null);
@@ -107,6 +115,8 @@ function GameTable({
   const prevTrickLenRef = useRef(game.currentTrick.length);
   const prevResolvingRef = useRef(game.resolvingTrick);
   const prevHandNumberRef = useRef(game.handNumber);
+  const trickHandRef = useRef(game.handNumber);
+  const countedTricksRef = useRef(new Set());
   const seenCardIdsRef = useRef(new Set());
   const dealTimerRef = useRef(null);
   const dealStartTimerRef = useRef(null);
@@ -167,6 +177,61 @@ function GameTable({
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
+
+  // Reset client-side fallback matchsticks on a fresh hand or rematch
+  useEffect(() => {
+    const isNewHand = game.handNumber !== trickHandRef.current;
+    const isFreshStart =
+      (game.phase === "ace_draw" || game.phase === "choosing_trump") &&
+      (game.tricksWon?.A ?? 0) === 0 &&
+      (game.tricksWon?.B ?? 0) === 0 &&
+      !game.resolvingTrick;
+
+    if (isNewHand || isFreshStart) {
+      trickHandRef.current = game.handNumber;
+      countedTricksRef.current = new Set();
+      setSeatTrickCounts([0, 0, 0, 0]);
+    }
+  }, [
+    game.handNumber,
+    game.phase,
+    game.tricksWon?.A,
+    game.tricksWon?.B,
+    game.resolvingTrick,
+  ]);
+
+  // Client-side fallback per-player trick tracker (used if server hasn't sent playerTricksWon)
+  useEffect(() => {
+    if (Array.isArray(game.playerTricksWon)) return;
+    const shouldCount =
+      (game.resolvingTrick || game.phase === "hand_over" || game.phase === "match_over") &&
+      game.lastTrick &&
+      typeof game.lastTrick.winnerSeat === "number";
+    if (!shouldCount) return;
+
+    const winSeat = game.lastTrick.winnerSeat;
+    if (winSeat < 0 || winSeat > 3) return;
+    const cardId = game.lastTrick.winningCard?.id;
+    const key = cardId
+      ? `${game.handNumber}:${cardId}`
+      : `${game.handNumber}:${game.tricksWon?.A ?? 0}-${game.tricksWon?.B ?? 0}:${winSeat}`;
+
+    if (countedTricksRef.current.has(key)) return;
+    countedTricksRef.current.add(key);
+    setSeatTrickCounts((prev) => {
+      const next = [...prev];
+      next[winSeat] = (next[winSeat] ?? 0) + 1;
+      return next;
+    });
+  }, [
+    game.playerTricksWon,
+    game.resolvingTrick,
+    game.phase,
+    game.lastTrick,
+    game.handNumber,
+    game.tricksWon?.A,
+    game.tricksWon?.B,
+  ]);
 
   // Clear natural drop overrides when a new trick begins
   useEffect(() => {
@@ -581,7 +646,9 @@ function GameTable({
     const isPartner = !isSpectator && seat === seatPositions.top;
     const isMe = !isSpectator && seat === bottomSeat;
     const cardCount = game.handCounts?.[seat] ?? 0;
-    const seatTricks = game.tricksWon?.[player.team] ?? 0;
+    const seatTricks = Array.isArray(game.playerTricksWon)
+      ? (game.playerTricksWon[seat] ?? 0)
+      : (seatTrickCounts[seat] ?? 0);
 
     return (
       <div
@@ -592,34 +659,36 @@ function GameTable({
         {pos === "top" && game.phase !== "ace_draw" && renderOpponentBacks(cardCount, "top")}
         {pos === "left" && game.phase !== "ace_draw" && renderOpponentBacks(cardCount, "left")}
 
-        <div className="player-chip">
-          <div className="player-avatar-wrap">
-            <span className="player-avatar">{player.avatar}</span>
-            <span className={`tbl-conn ${player.connected ? "on" : "off"}`} />
-            {isSeatHakem && (
-              <span className="hakem-crown" title="Hakem">
-                👑
-              </span>
-            )}
-          </div>
-          <div className="player-meta">
-            <div className="player-name-line">
-              <span className="player-name">{player.name}</span>
+        <div className="player-seat-core">
+          <div className="player-chip">
+            <div className="player-avatar-wrap">
+              <span className="player-avatar">{player.avatar}</span>
+              <span className={`tbl-conn ${player.connected ? "on" : "off"}`} />
+              {isSeatHakem && (
+                <span className="hakem-crown" title="Hakem">
+                  👑
+                </span>
+              )}
             </div>
-            {(isMe || isPartner || isSeatDealer) && (
-              <div className="player-sub-line">
-                {isMe && <span className="mini-tag">YOU</span>}
-                {isPartner && <span className="mini-tag partner">PARTNER</span>}
-                {isSeatDealer && <span className="mini-tag dealer">D</span>}
+            <div className="player-meta">
+              <div className="player-name-line">
+                <span className="player-name">{player.name}</span>
               </div>
-            )}
+              {(isMe || isPartner || isSeatDealer) && (
+                <div className="player-sub-line">
+                  {isMe && <span className="mini-tag">YOU</span>}
+                  {isPartner && <span className="mini-tag partner">PARTNER</span>}
+                  {isSeatDealer && <span className="mini-tag dealer">D</span>}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* ONE MATCHSTICK COUNTER PER TEAM (BOTTOM = US, LEFT = THEM) */}
-        {game.phase !== "ace_draw" && (pos === "bottom" || pos === "left") && (
-          <Matchsticks count={seatTricks} />
-        )}
+          {/* INDIVIDUAL MATCHSTICKS — EACH PLAYER GETS ONE FOR EVERY TRICK THEY WIN */}
+          {game.phase !== "ace_draw" && (
+            <Matchsticks count={seatTricks} playerName={player.name} />
+          )}
+        </div>
 
         {/* Gold Flake pack + 2 loose cigarettes resting on rug beside player */}
         <img src="/goldflake.png" alt="" className="tbl-goldflake" draggable={false} />

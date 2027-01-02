@@ -75,6 +75,53 @@ function ensureSpectators(room) {
   return room.spectators;
 }
 
+function resetTrickTracker(room) {
+  room.trackedHandNumber = null;
+  room.playerTricksWon = [0, 0, 0, 0];
+  room.countedTrickKeys = new Set();
+}
+
+function ensureTrickTracker(room, handNumber) {
+  if (
+    !Array.isArray(room.playerTricksWon) ||
+    !(room.countedTrickKeys instanceof Set) ||
+    room.trackedHandNumber !== handNumber
+  ) {
+    room.trackedHandNumber = handNumber;
+    room.playerTricksWon = [0, 0, 0, 0];
+    room.countedTrickKeys = new Set();
+  }
+}
+
+// Tracks how many tricks each individual seat (0–3) won in the current hand
+function recordPlayerTrickIfNeeded(room, baseView) {
+  if (!baseView) return [0, 0, 0, 0];
+  ensureTrickTracker(room, baseView.handNumber);
+
+  const shouldCount =
+    (baseView.resolvingTrick ||
+      baseView.phase === "hand_over" ||
+      baseView.phase === "match_over") &&
+    baseView.lastTrick &&
+    typeof baseView.lastTrick.winnerSeat === "number";
+
+  if (shouldCount) {
+    const winSeat = baseView.lastTrick.winnerSeat;
+    if (winSeat >= 0 && winSeat <= 3) {
+      const cardId = baseView.lastTrick.winningCard?.id;
+      const trickKey = cardId
+        ? `${baseView.handNumber}:${cardId}`
+        : `${baseView.handNumber}:${baseView.tricksWon?.A ?? 0}-${baseView.tricksWon?.B ?? 0}:${winSeat}`;
+      if (!room.countedTrickKeys.has(trickKey)) {
+        room.countedTrickKeys.add(trickKey);
+        room.playerTricksWon[winSeat] += 1;
+      }
+    }
+  }
+
+  return [...room.playerTricksWon];
+}
+
 function getPublicRoom(room) {
   const spectators = ensureSpectators(room);
   const seats = [0, 1, 2, 3].map((seatIndex) => {
@@ -109,11 +156,13 @@ function getPublicRoom(room) {
 }
 
 // Build a strictly read-only spectator view (zero private cards leaked)
-function getSpectatorView(room) {
+function getSpectatorView(room, precomputedTricksWon) {
   if (!room.game) return null;
   const fallbackToken = room.players[0]?.token;
   if (!fallbackToken) return null;
   const baseView = getPlayerView(room, fallbackToken);
+  const playerTricksWon =
+    precomputedTricksWon || recordPlayerTrickIfNeeded(room, baseView);
   return {
     ...baseView,
     mySeat: null,
@@ -121,6 +170,7 @@ function getSpectatorView(room) {
     legalCardIds: [],
     isSpectator: true,
     spectatorCount: ensureSpectators(room).length,
+    playerTricksWon,
   };
 }
 
@@ -132,6 +182,9 @@ function broadcastRoom(room) {
 function broadcastGameState(room) {
   if (!room.game) return;
   const spectatorCount = ensureSpectators(room).length;
+  const refToken = room.players[0]?.token;
+  const refView = refToken ? getPlayerView(room, refToken) : null;
+  const playerTricksWon = recordPlayerTrickIfNeeded(room, refView);
 
   for (const player of room.players) {
     if (player.connected && player.socketId) {
@@ -140,11 +193,12 @@ function broadcastGameState(room) {
         ...view,
         isSpectator: false,
         spectatorCount,
+        playerTricksWon,
       });
     }
   }
 
-  const specView = getSpectatorView(room);
+  const specView = getSpectatorView(room, playerTricksWon);
   if (specView) {
     for (const spectator of ensureSpectators(room)) {
       if (spectator.connected && spectator.socketId) {
@@ -193,6 +247,7 @@ function detachSocketFromOldRoom(socket) {
 
 function launchMatch(room) {
   if (room.game) clearGameTimers(room.game);
+  resetTrickTracker(room);
   const game = createMatch(room);
   broadcastRoom(room);
   broadcastGameState(room);
@@ -243,6 +298,9 @@ io.on("connection", (socket) => {
       spectators: [],
       game: null,
       cleanupTimer: null,
+      trackedHandNumber: null,
+      playerTricksWon: [0, 0, 0, 0],
+      countedTrickKeys: new Set(),
     };
 
     rooms.set(code, room);
@@ -302,11 +360,13 @@ io.on("connection", (socket) => {
       socket.join(code);
       console.log(`${existing.name} reconnected to room ${code} (seat ${existing.seat})`);
 
-      const gameView = room.game
+      const baseView = room.game ? getPlayerView(room, existing.token) : null;
+      const gameView = baseView
         ? {
-            ...getPlayerView(room, existing.token),
+            ...baseView,
             isSpectator: false,
             spectatorCount: room.spectators.length,
+            playerTricksWon: recordPlayerTrickIfNeeded(room, baseView),
           }
         : null;
 
@@ -348,11 +408,13 @@ io.on("connection", (socket) => {
       socket.join(code);
       console.log(`${player.name} joined room ${code} (seat ${seat})`);
 
-      const gameView = room.game
+      const baseView = room.game ? getPlayerView(room, player.token) : null;
+      const gameView = baseView
         ? {
-            ...getPlayerView(room, player.token),
+            ...baseView,
             isSpectator: false,
             spectatorCount: room.spectators.length,
+            playerTricksWon: recordPlayerTrickIfNeeded(room, baseView),
           }
         : null;
 
@@ -389,11 +451,13 @@ io.on("connection", (socket) => {
       socket.join(code);
       console.log(`${offlinePlayer.name} took over offline seat ${offlinePlayer.seat} in room ${code}`);
 
-      const gameView = room.game
+      const baseView = room.game ? getPlayerView(room, offlinePlayer.token) : null;
+      const gameView = baseView
         ? {
-            ...getPlayerView(room, offlinePlayer.token),
+            ...baseView,
             isSpectator: false,
             spectatorCount: room.spectators.length,
+            playerTricksWon: recordPlayerTrickIfNeeded(room, baseView),
           }
         : null;
 
@@ -598,6 +662,7 @@ io.on("connection", (socket) => {
       }
       if (room.game) {
         clearGameTimers(room.game);
+        resetTrickTracker(room);
         room.game = null;
         room.phase = "lobby";
         room.players.forEach((p) => (p.ready = false));
