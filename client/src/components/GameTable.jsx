@@ -87,6 +87,7 @@ function GameTable({
 }) {
   const [showHistory, setShowHistory] = useState(false);
   const [sortHand, setSortHand] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [revealedDrawCount, setRevealedDrawCount] = useState(0);
   const [pendingPlay, setPendingPlay] = useState(null);
   const [dragState, setDragState] = useState(null);
@@ -100,6 +101,7 @@ function GameTable({
   const [cardDrops, setCardDrops] = useState({});
 
   const dragRef = useRef(null);
+  const copyTimerRef = useRef(null);
   const mountedRef = useRef(false);
   const prevPhaseRef = useRef(game.phase);
   const prevTrickLenRef = useRef(game.currentTrick.length);
@@ -159,6 +161,12 @@ function GameTable({
     const alreadyOnServer = game.currentTrick.some((p) => p.card.id === pendingPlay.card.id);
     return alreadyOnServer ? game.currentTrick : [...game.currentTrick, pendingPlay];
   })();
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Clear natural drop overrides when a new trick begins
   useEffect(() => {
@@ -431,6 +439,41 @@ function GameTable({
     setMuted(soundEngine.toggleMute());
   }
 
+  function handleCopyCode() {
+    const code = room?.code || "";
+    if (!code) return;
+    soundEngine.unlock();
+    soundEngine.playClick();
+
+    const markCopied = () => {
+      setCopiedCode(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedCode(false), 1600);
+    };
+
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = code;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        markCopied();
+      } catch {
+        // Ignore clipboard errors gracefully
+      }
+    };
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(markCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
   function clickWrap(fn) {
     return (...args) => {
       soundEngine.unlock();
@@ -491,10 +534,9 @@ function GameTable({
     setDragState(null);
 
     if (dy < -36) {
-      // Keep natural slight tilt and horizontal offset from your toss
-      const naturalRot = Math.max(-18, Math.min(18, dx * 0.1));
-      const naturalX = Math.max(-24, Math.min(24, dx * 0.25));
-      const naturalY = Math.max(-14, Math.min(14, (dy + 120) * 0.12));
+      const naturalRot = Math.round(Math.max(-18, Math.min(18, dx * 0.1)));
+      const naturalX = Math.round(Math.max(-20, Math.min(20, dx * 0.22)));
+      const naturalY = Math.round(Math.max(-12, Math.min(12, (dy + 120) * 0.12)));
       triggerPlay(card, { rot: naturalRot, dx: naturalX, dy: naturalY });
     }
   }
@@ -629,7 +671,14 @@ function GameTable({
               👁 {isSpectator ? "LIVE" : spectatorCount}
             </span>
           )}
-          <span className="hud-room-code">#{room.code}</span>
+          <button
+            type="button"
+            className="hud-room-code"
+            onClick={handleCopyCode}
+            title="Tap to copy room code"
+          >
+            {copiedCode ? "✓ COPIED" : `#${room.code}`}
+          </button>
           <button
             type="button"
             className={`hud-btn mute-btn ${muted ? "is-muted" : ""}`}
@@ -668,6 +717,17 @@ function GameTable({
       {/* MAIN RUG TABLE */}
       <main className="table-arena">
         <div className="felt-table">
+          {/* ALWAYS-VISIBLE MOBILE ROOM CODE (TAP TO COPY) */}
+          <button
+            type="button"
+            className="mobile-room-code"
+            onClick={handleCopyCode}
+            title="Tap to copy room code"
+            aria-label={`Copy room code ${room.code}`}
+          >
+            {copiedCode ? "✓ COPIED" : `#${room.code}`}
+          </button>
+
           <div className="felt-shamseh" aria-hidden="true">
             <span className="shamseh-ring" />
             <span className="shamseh-text">HOKM ROYALE</span>
