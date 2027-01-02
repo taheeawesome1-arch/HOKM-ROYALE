@@ -502,16 +502,14 @@ function GameTable({
           <div className="player-meta">
             <div className="player-name-line">
               <span className="player-name">{player.name}</span>
-              {isMe && <span className="mini-tag">YOU</span>}
-              {isPartner && <span className="mini-tag partner">PARTNER</span>}
-              {isSeatDealer && <span className="mini-tag dealer">D</span>}
             </div>
-            <div className="player-sub-line">
-              {isSeatHakem && <span className="hakem-pill">HAKEM</span>}
-              {game.phase !== "ace_draw" && (
-                <span className="card-count-pill">{cardCount} cards</span>
-              )}
-            </div>
+            {(isMe || isPartner || isSeatDealer) && (
+              <div className="player-sub-line">
+                {isMe && <span className="mini-tag">YOU</span>}
+                {isPartner && <span className="mini-tag partner">PARTNER</span>}
+                {isSeatDealer && <span className="mini-tag dealer">D</span>}
+              </div>
+            )}
           </div>
         </div>
 
@@ -668,7 +666,7 @@ function GameTable({
                       {hakemPlayer.avatar} {hakemPlayer.name}
                     </span>
                     <h3>Choosing the Trump Suit...</h3>
-                    <p>You already have your first 5 cards below.</p>
+                    <p>Cards will flip face-up once trump is chosen.</p>
                   </div>
                 )}
               </div>
@@ -740,6 +738,7 @@ function GameTable({
                 const isDimmed = isMyTurn && !isLegal;
                 const isDragging = dragState?.card?.id === card.id;
                 const isJustDealt = newestDealtId === card.id;
+                const hideCardFace = game.phase === "choosing_trump" && !isHakem;
                 const maxFanAngle = count > 8 ? 16 : 8;
                 const angle = count > 1 ? (offset / center) * maxFanAngle : 0;
                 const arcY = Math.abs(offset) * (count > 8 ? 2 : 1.2);
@@ -762,6 +761,7 @@ function GameTable({
                   >
                     <PlayingCard
                       card={card}
+                      faceDown={hideCardFace}
                       size="lg"
                       playable={isLegal}
                       dimmed={isDimmed}
