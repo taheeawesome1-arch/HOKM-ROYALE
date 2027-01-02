@@ -99,7 +99,8 @@ function GameTable({
 
   isShufflingRef.current = isShuffling;
 
-  const bottomSeat = mySeat ?? game.mySeat ?? 0;
+  const isSpectator = Boolean(game.isSpectator || (mySeat === null && game.mySeat === null));
+  const bottomSeat = isSpectator ? 0 : (mySeat ?? game.mySeat ?? 0);
   const seatPositions = {
     top: (bottomSeat + 2) % 4,
     left: (bottomSeat + 1) % 4,
@@ -109,10 +110,10 @@ function GameTable({
 
   const getPlayer = (seat) =>
     room.players[seat] || {
-      name: `Player ${seat + 1}`,
+      name: `Seat ${seat + 1}`,
       avatar: "🎴",
       team: seat % 2 === 0 ? "A" : "B",
-      connected: true,
+      connected: false,
     };
 
   const getSeatPosition = (seat) => {
@@ -124,7 +125,7 @@ function GameTable({
 
   const myTeam = bottomSeat % 2 === 0 ? "A" : "B";
   const oppTeam = myTeam === "A" ? "B" : "A";
-  const myHand = game.myHand || [];
+  const myHand = isSpectator ? [] : (game.myHand || []);
 
   const visibleHand = myHand
     .filter((c) => {
@@ -217,7 +218,7 @@ function GameTable({
       setIsDealing(false);
     }
 
-    if (game.phase === "ace_draw" || myHand.length === 0) {
+    if (isSpectator || game.phase === "ace_draw" || myHand.length === 0) {
       clearDealTimers();
       setIsDealing(false);
       return;
@@ -286,7 +287,7 @@ function GameTable({
     return () => {
       clearDealTimers();
     };
-  }, [myHand, game.handNumber, game.phase]);
+  }, [myHand, game.handNumber, game.phase, isSpectator]);
 
   useEffect(() => {
     if (game.currentTrick.length > prevTrickLenRef.current) {
@@ -383,11 +384,12 @@ function GameTable({
   }, [game.phase, game.aceDraw]);
 
   const isMyTurn =
+    !isSpectator &&
     game.phase === "playing" &&
     !game.resolvingTrick &&
     !isDealing &&
     game.currentTurnSeat === bottomSeat;
-  const isHakem = game.hakemSeat === bottomSeat;
+  const isHakem = !isSpectator && game.hakemSeat === bottomSeat;
   const hakemPlayer = getPlayer(game.hakemSeat);
   const currentTurnPlayer = getPlayer(game.currentTurnSeat);
   const aceDrawFinished =
@@ -399,7 +401,7 @@ function GameTable({
       ? game.aceDraw[Math.min(revealedDrawCount - 1, game.aceDraw.length - 1)]
       : null;
 
-  const legalSet = new Set(game.legalCardIds || []);
+  const legalSet = new Set(isSpectator ? [] : (game.legalCardIds || []));
   const winningPlayCardId = game.resolvingTrick && game.lastTrick?.winningCard?.id;
   const winningTrickPlayer =
     game.resolvingTrick && game.lastTrick ? getPlayer(game.lastTrick.winnerSeat) : null;
@@ -499,8 +501,8 @@ function GameTable({
       game.phase === "playing" && !game.resolvingTrick && game.currentTurnSeat === seat;
     const isSeatHakem = game.hakemSeat === seat;
     const isSeatDealer = game.dealerSeat === seat;
-    const isPartner = seat === seatPositions.top;
-    const isMe = seat === bottomSeat;
+    const isPartner = !isSpectator && seat === seatPositions.top;
+    const isMe = !isSpectator && seat === bottomSeat;
     const cardCount = game.handCounts?.[seat] ?? 0;
     const seatTricks = game.tricksWon?.[player.team] ?? 0;
 
@@ -555,14 +557,15 @@ function GameTable({
 
   const handResult = game.handResult;
   const matchWinner = game.phase === "match_over" ? handResult?.winnerTeam : null;
+  const spectatorCount = room.spectators?.length || game.spectatorCount || 0;
 
   return (
     <div className="game-screen">
-      {/* TOP SCOREBOARD BAR — CLEAN, COMPACT, NO "TEAM A / TEAM B" */}
+      {/* TOP SCOREBOARD BAR */}
       <header className="game-hud">
         <div className="hud-scores">
           <div className="hud-team is-mine">
-            <span className="hud-team-label">US</span>
+            <span className="hud-team-label">{isSpectator ? "A" : "US"}</span>
             <span className="hud-team-score">{game.matchScore[myTeam]}</span>
           </div>
 
@@ -580,12 +583,17 @@ function GameTable({
           </div>
 
           <div className="hud-team is-opp">
-            <span className="hud-team-label">THEM</span>
+            <span className="hud-team-label">{isSpectator ? "B" : "THEM"}</span>
             <span className="hud-team-score">{game.matchScore[oppTeam]}</span>
           </div>
         </div>
 
         <div className="hud-actions">
+          {(isSpectator || spectatorCount > 0) && (
+            <span className="hud-spectator-pill" title="Watching live">
+              👁 {isSpectator ? "LIVE" : spectatorCount}
+            </span>
+          )}
           <span className="hud-room-code">#{room.code}</span>
           <button
             type="button"
@@ -669,7 +677,7 @@ function GameTable({
                 {isHakem ? (
                   <>
                     <span className="hakem-banner-tag">👑 YOU ARE THE HAKEM</span>
-                    <h2 className="trump-prompt">Choose the Trump Suit (Hokm)</h2>
+                    <h2 className="trump-prompt">Choose Trump (Hokm)</h2>
                     <div className="suit-choice-grid">
                       {SUITS.map((s) => (
                         <button
@@ -689,8 +697,12 @@ function GameTable({
                     <span className="hakem-banner-tag">
                       {hakemPlayer.avatar} {hakemPlayer.name}
                     </span>
-                    <h3>Choosing the Trump Suit...</h3>
-                    <p>Cards will flip face-up once trump is chosen.</p>
+                    <h3>Choosing Trump Suit...</h3>
+                    <p>
+                      {isSpectator
+                        ? "Spectator mode — hands are hidden."
+                        : "Cards flip once trump is chosen."}
+                    </p>
                   </div>
                 )}
               </div>
@@ -734,18 +746,20 @@ function GameTable({
         {/* TURN INDICATOR STRIP */}
         {game.phase === "playing" && !game.resolvingTrick && (
           <div className={`turn-banner ${isMyTurn ? "my-turn" : ""}`}>
-            {isDealing
-              ? "Dealing cards..."
-              : isMyTurn
-                ? "Your turn — swipe a glowing card up!"
-                : `Waiting for ${currentTurnPlayer.name}...`}
+            {isSpectator
+              ? `Spectating — ${currentTurnPlayer.name}'s turn`
+              : isDealing
+                ? "Dealing cards..."
+                : isMyTurn
+                  ? "Your turn — swipe a glowing card up!"
+                  : `Waiting for ${currentTurnPlayer.name}...`}
           </div>
         )}
 
         {error && <p className="game-error">{error}</p>}
 
-        {/* MY HAND AT THE BOTTOM */}
-        {game.phase !== "ace_draw" && (
+        {/* MY HAND AT THE BOTTOM (HIDDEN FOR SPECTATORS) */}
+        {!isSpectator && game.phase !== "ace_draw" && (
           <section className="my-hand-dock" aria-label="Your cards">
             <button
               type="button"
@@ -812,7 +826,11 @@ function GameTable({
           <div className="result-modal">
             <span className="result-kicker">HAND {handResult.handNumber} COMPLETE</span>
             <h2 className="result-title">
-              {handResult.winnerTeam === myTeam ? "You Win the Hand!" : "Opponents Win the Hand"}
+              {isSpectator
+                ? `Team ${handResult.winnerTeam} Wins the Hand!`
+                : handResult.winnerTeam === myTeam
+                  ? "You Win the Hand!"
+                  : "Opponents Win the Hand"}
             </h2>
             {handResult.kotType === "hakem_kot" && (
               <span className="kot-badge mega">HAKEM KOT! +3 PTS</span>
@@ -841,7 +859,7 @@ function GameTable({
               Next Hakem: <strong>{getPlayer(handResult.nextHakemSeat).name}</strong>
             </p>
 
-            {isHost ? (
+            {isHost && !isSpectator ? (
               <button
                 type="button"
                 className="btn-gold full-width"
@@ -878,10 +896,18 @@ function GameTable({
           <div className="result-modal victory-modal">
             <div className="trophy-glow">🏆</div>
             <span className="result-kicker">
-              {matchWinner === myTeam ? "VICTORY!" : "MATCH COMPLETE"}
+              {isSpectator
+                ? "MATCH COMPLETE"
+                : matchWinner === myTeam
+                  ? "VICTORY!"
+                  : "MATCH COMPLETE"}
             </span>
             <h2 className="result-title">
-              {matchWinner === myTeam ? "Champions!" : "Match Over"}
+              {isSpectator
+                ? `Team ${matchWinner} Wins!`
+                : matchWinner === myTeam
+                  ? "Champions!"
+                  : "Match Over"}
             </h2>
             <p className="victory-names">
               {matchWinner === "A"
@@ -891,17 +917,17 @@ function GameTable({
 
             <div className="result-score-grid">
               <div>
-                <span className="rs-label">US</span>
+                <span className="rs-label">{isSpectator ? "A" : "US"}</span>
                 <span className="rs-val">{game.matchScore[myTeam]}</span>
               </div>
               <div>
-                <span className="rs-label">THEM</span>
+                <span className="rs-label">{isSpectator ? "B" : "THEM"}</span>
                 <span className="rs-val">{game.matchScore[oppTeam]}</span>
               </div>
             </div>
 
             <div className="victory-buttons">
-              {isHost ? (
+              {isHost && !isSpectator ? (
                 <button type="button" className="btn-gold" onClick={clickWrap(onRematch)}>
                   Play Again
                 </button>
@@ -941,7 +967,14 @@ function GameTable({
                       {SUIT_META[h.trumpSuit]?.symbol}
                     </span>
                     <span className="h-info">
-                      <strong>{h.winnerTeam === myTeam ? "US" : "THEM"}</strong> ({h.tricksWon[myTeam]}-{h.tricksWon[oppTeam]})
+                      <strong>
+                        {isSpectator
+                          ? `Team ${h.winnerTeam}`
+                          : h.winnerTeam === myTeam
+                            ? "US"
+                            : "THEM"}
+                      </strong>{" "}
+                      ({h.tricksWon[myTeam]}-{h.tricksWon[oppTeam]})
                       {h.kotType === "hakem_kot"
                         ? " • Hakem Kot!"
                         : h.kotType === "kot"
