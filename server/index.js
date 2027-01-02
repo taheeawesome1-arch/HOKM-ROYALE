@@ -68,7 +68,15 @@ function cleanName(name, fallback) {
   return trimmed || fallback;
 }
 
+function ensureSpectators(room) {
+  if (!Array.isArray(room.spectators)) {
+    room.spectators = [];
+  }
+  return room.spectators;
+}
+
 function getPublicRoom(room) {
+  const spectators = ensureSpectators(room);
   const seats = [0, 1, 2, 3].map((seatIndex) => {
     const player = room.players.find((p) => p.seat === seatIndex);
     if (!player) return null;
@@ -89,9 +97,30 @@ function getPublicRoom(room) {
     targetScore: room.targetScore || 7,
     players: seats,
     playerCount: room.players.length,
+    spectators: spectators.map((s) => ({
+      name: s.name,
+      avatar: s.avatar,
+    })),
+    spectatorCount: spectators.length,
     allReady:
       room.players.length === 4 &&
       room.players.every((p) => p.ready && p.connected),
+  };
+}
+
+// Build a strictly read-only spectator view (zero private cards leaked)
+function getSpectatorView(room) {
+  if (!room.game) return null;
+  const fallbackToken = room.players[0]?.token;
+  if (!fallbackToken) return null;
+  const baseView = getPlayerView(room, fallbackToken);
+  return {
+    ...baseView,
+    mySeat: null,
+    myHand: [],
+    legalCardIds: [],
+    isSpectator: true,
+    spectatorCount: ensureSpectators(room).length,
   };
 }
 
@@ -99,12 +128,28 @@ function broadcastRoom(room) {
   io.to(room.code).emit("room_update", getPublicRoom(room));
 }
 
-// Sends each player their OWN private view (opponents' hands stay hidden!)
+// Sends each player their OWN private view and spectators a zero-card view
 function broadcastGameState(room) {
   if (!room.game) return;
+  const spectatorCount = ensureSpectators(room).length;
+
   for (const player of room.players) {
     if (player.connected && player.socketId) {
-      io.to(player.socketId).emit("game_update", getPlayerView(room, player.token));
+      const view = getPlayerView(room, player.token);
+      io.to(player.socketId).emit("game_update", {
+        ...view,
+        isSpectator: false,
+        spectatorCount,
+      });
+    }
+  }
+
+  const specView = getSpectatorView(room);
+  if (specView) {
+    for (const spectator of ensureSpectators(room)) {
+      if (spectator.connected && spectator.socketId) {
+        io.to(spectator.socketId).emit("game_update", specView);
+      }
     }
   }
 }
@@ -117,13 +162,33 @@ function findPlayerRoom(socketId) {
   return null;
 }
 
+function findSpectatorRoom(socketId) {
+  for (const room of rooms.values()) {
+    const spectators = ensureSpectators(room);
+    const spectator = spectators.find((s) => s.socketId === socketId);
+    if (spectator) return { room, spectator };
+  }
+  return null;
+}
+
 function detachSocketFromOldRoom(socket) {
-  const found = findPlayerRoom(socket.id);
-  if (!found) return;
-  const { room, player } = found;
-  socket.leave(room.code);
-  player.connected = false;
-  broadcastRoom(room);
+  const foundPlayer = findPlayerRoom(socket.id);
+  if (foundPlayer) {
+    const { room, player } = foundPlayer;
+    socket.leave(room.code);
+    player.connected = false;
+    broadcastRoom(room);
+  }
+
+  const foundSpectator = findSpectatorRoom(socket.id);
+  if (foundSpectator) {
+    const { room, spectator } = foundSpectator;
+    socket.leave(room.code);
+    room.spectators = ensureSpectators(room).filter(
+      (s) => s.socketId !== spectator.socketId
+    );
+    broadcastRoom(room);
+  }
 }
 
 function launchMatch(room) {
@@ -144,7 +209,7 @@ function launchMatch(room) {
 }
 
 io.on("connection", (socket) => {
-  console.log("Player connected:", socket.id);
+  console.log("Client connected:", socket.id);
 
   // CREATE A PRIVATE ROOM
   socket.on("create_room", (payload = {}, callback) => {
@@ -175,6 +240,7 @@ io.on("connection", (socket) => {
       phase: "lobby",
       targetScore,
       players: [player],
+      spectators: [],
       game: null,
       cleanupTimer: null,
     };
@@ -188,13 +254,14 @@ io.on("connection", (socket) => {
       code,
       playerToken: token,
       seat: player.seat,
+      isSpectator: false,
       room: getPublicRoom(room),
       game: null,
     });
     broadcastRoom(room);
   });
 
-  // JOIN (OR RECONNECT TO) A ROOM
+  // JOIN (RECONNECT, TAKE OPEN/OFFLINE SEAT, OR SPECTATE IF FULL)
   socket.on("join_room", (payload = {}, callback) => {
     const cb = safeCb(callback);
     const code = String(payload.code || "").trim().toUpperCase();
@@ -203,6 +270,8 @@ io.on("connection", (socket) => {
     if (!room) {
       return cb({ ok: false, error: "Room not found. Check the 6-character code." });
     }
+
+    ensureSpectators(room);
 
     if (room.cleanupTimer) {
       clearTimeout(room.cleanupTimer);
@@ -215,6 +284,7 @@ io.on("connection", (socket) => {
       ? room.players.find((p) => p.token === incomingToken)
       : null;
 
+    // 1. Reconnecting player with matching token
     if (existing) {
       const oldFound = findPlayerRoom(socket.id);
       if (oldFound && oldFound.room.code !== room.code) {
@@ -232,12 +302,20 @@ io.on("connection", (socket) => {
       socket.join(code);
       console.log(`${existing.name} reconnected to room ${code} (seat ${existing.seat})`);
 
-      const gameView = room.game ? getPlayerView(room, existing.token) : null;
+      const gameView = room.game
+        ? {
+            ...getPlayerView(room, existing.token),
+            isSpectator: false,
+            spectatorCount: room.spectators.length,
+          }
+        : null;
+
       cb({
         ok: true,
         code,
         playerToken: existing.token,
         seat: existing.seat,
+        isSpectator: false,
         reconnected: true,
         room: getPublicRoom(room),
         game: gameView,
@@ -247,40 +325,118 @@ io.on("connection", (socket) => {
       return;
     }
 
-    if (room.players.length >= 4) {
-      return cb({ ok: false, error: "This room is already full (4/4 players)." });
+    // 2. If there is a completely empty seat (< 4 players), fill it
+    if (room.players.length < 4) {
+      detachSocketFromOldRoom(socket);
+
+      const takenSeats = new Set(room.players.map((p) => p.seat));
+      const seat = [0, 1, 2, 3].find((s) => !takenSeats.has(s));
+      const token =
+        incomingToken.length >= 16 ? incomingToken : generateToken();
+
+      const player = {
+        token,
+        socketId: socket.id,
+        seat,
+        name: cleanName(payload.name, `Player ${seat + 1}`),
+        avatar: String(payload.avatar || "🦁").slice(0, 4),
+        ready: false,
+        connected: true,
+      };
+
+      room.players.push(player);
+      socket.join(code);
+      console.log(`${player.name} joined room ${code} (seat ${seat})`);
+
+      const gameView = room.game
+        ? {
+            ...getPlayerView(room, player.token),
+            isSpectator: false,
+            spectatorCount: room.spectators.length,
+          }
+        : null;
+
+      cb({
+        ok: true,
+        code,
+        playerToken: token,
+        seat,
+        isSpectator: false,
+        room: getPublicRoom(room),
+        game: gameView,
+      });
+      broadcastRoom(room);
+      if (gameView) socket.emit("game_update", gameView);
+      return;
     }
 
+    // 3. If a seated player is offline/disconnected, let the new player take over that seat
+    const offlinePlayer = room.players.find((p) => !p.connected);
+    if (offlinePlayer) {
+      detachSocketFromOldRoom(socket);
+      const token =
+        incomingToken.length >= 16 ? incomingToken : generateToken();
+      const wasHost = room.hostToken === offlinePlayer.token;
+
+      offlinePlayer.token = token;
+      offlinePlayer.socketId = socket.id;
+      offlinePlayer.name = cleanName(payload.name, offlinePlayer.name);
+      offlinePlayer.avatar = String(payload.avatar || offlinePlayer.avatar).slice(0, 4);
+      offlinePlayer.connected = true;
+      if (room.phase === "lobby") offlinePlayer.ready = false;
+      if (wasHost) room.hostToken = token;
+
+      socket.join(code);
+      console.log(`${offlinePlayer.name} took over offline seat ${offlinePlayer.seat} in room ${code}`);
+
+      const gameView = room.game
+        ? {
+            ...getPlayerView(room, offlinePlayer.token),
+            isSpectator: false,
+            spectatorCount: room.spectators.length,
+          }
+        : null;
+
+      cb({
+        ok: true,
+        code,
+        playerToken: token,
+        seat: offlinePlayer.seat,
+        isSpectator: false,
+        room: getPublicRoom(room),
+        game: gameView,
+      });
+      broadcastRoom(room);
+      if (gameView) socket.emit("game_update", gameView);
+      return;
+    }
+
+    // 4. All 4 seats are occupied & online -> join as unlimited Spectator (no cards visible)
     detachSocketFromOldRoom(socket);
-
-    const takenSeats = new Set(room.players.map((p) => p.seat));
-    const seat = [0, 1, 2, 3].find((s) => !takenSeats.has(s));
-    const token =
-      incomingToken.length >= 16 ? incomingToken : generateToken();
-
-    const player = {
-      token,
+    const spectator = {
+      token: incomingToken.length >= 16 ? incomingToken : generateToken(),
       socketId: socket.id,
-      seat,
-      name: cleanName(payload.name, `Player ${seat + 1}`),
-      avatar: String(payload.avatar || "🦁").slice(0, 4),
-      ready: false,
+      name: cleanName(payload.name, "Spectator"),
+      avatar: String(payload.avatar || "👁").slice(0, 4),
       connected: true,
     };
 
-    room.players.push(player);
+    room.spectators.push(spectator);
     socket.join(code);
-    console.log(`${player.name} joined room ${code} (seat ${seat})`);
+    console.log(`${spectator.name} joined room ${code} as SPECTATOR`);
 
+    const specView = getSpectatorView(room);
     cb({
       ok: true,
       code,
-      playerToken: token,
-      seat,
+      playerToken: spectator.token,
+      seat: null,
+      isSpectator: true,
       room: getPublicRoom(room),
-      game: null,
+      game: specView,
     });
     broadcastRoom(room);
+    if (specView) socket.emit("game_update", specView);
   });
 
   // TOGGLE READY STATUS
@@ -325,7 +481,7 @@ io.on("connection", (socket) => {
   socket.on("select_trump", (payload = {}, callback) => {
     const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return cb({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "Only players can select trump." });
 
     const { room, player } = found;
     if (!room.game) return cb({ ok: false, error: "No active game." });
@@ -347,7 +503,7 @@ io.on("connection", (socket) => {
   socket.on("play_card", (payload = {}, callback) => {
     const cb = safeCb(callback);
     const found = findPlayerRoom(socket.id);
-    if (!found) return cb({ ok: false, error: "You are not in a room." });
+    if (!found) return cb({ ok: false, error: "Spectators cannot play cards." });
 
     const { room, player } = found;
     const game = room.game;
@@ -356,11 +512,9 @@ io.on("connection", (socket) => {
     const res = playCard(game, player.seat, payload.cardId);
     if (!res.ok) return cb(res);
 
-    // Immediately show the played card to everyone
     broadcastGameState(room);
     cb({ ok: true });
 
-    // If that was the 4th card, pause briefly so everyone sees the winning trick
     if (res.trickComplete) {
       if (game.timers.trick) {
         clearTimeout(game.timers.trick);
@@ -411,9 +565,21 @@ io.on("connection", (socket) => {
     cb({ ok: true });
   });
 
-  // LEAVE ROOM
+  // LEAVE ROOM (player or spectator)
   socket.on("leave_room", (callback) => {
     const cb = safeCb(callback);
+
+    const foundSpectator = findSpectatorRoom(socket.id);
+    if (foundSpectator) {
+      const { room, spectator } = foundSpectator;
+      socket.leave(room.code);
+      room.spectators = ensureSpectators(room).filter(
+        (s) => s.socketId !== spectator.socketId
+      );
+      broadcastRoom(room);
+      return cb({ ok: true });
+    }
+
     const found = findPlayerRoom(socket.id);
     if (!found) return cb({ ok: true });
 
@@ -430,7 +596,6 @@ io.on("connection", (socket) => {
       if (room.hostToken === player.token) {
         room.hostToken = room.players[0].token;
       }
-      // If someone leaves mid-game, safely return remaining players to lobby
       if (room.game) {
         clearGameTimers(room.game);
         room.game = null;
@@ -446,9 +611,20 @@ io.on("connection", (socket) => {
     cb({ ok: true });
   });
 
-  // HANDLE DISCONNECT (reserve seat & cards so they can reconnect!)
+  // HANDLE DISCONNECT
   socket.on("disconnect", () => {
-    console.log("Player disconnected:", socket.id);
+    console.log("Client disconnected:", socket.id);
+
+    const foundSpectator = findSpectatorRoom(socket.id);
+    if (foundSpectator) {
+      const { room, spectator } = foundSpectator;
+      room.spectators = ensureSpectators(room).filter(
+        (s) => s.socketId !== spectator.socketId
+      );
+      broadcastRoom(room);
+      return;
+    }
+
     const found = findPlayerRoom(socket.id);
     if (!found) return;
 
