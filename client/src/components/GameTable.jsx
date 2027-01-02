@@ -515,8 +515,10 @@ function GameTable({
           </div>
         </div>
 
-        {/* MATCHSTICKS IN FRONT OF PLAYER FOR EVERY TRICK WON */}
-        {game.phase !== "ace_draw" && <Matchsticks count={seatTricks} />}
+        {/* ONE MATCHSTICK COUNTER PER TEAM (BOTTOM = US, LEFT = THEM) */}
+        {game.phase !== "ace_draw" && (pos === "bottom" || pos === "left") && (
+          <Matchsticks count={seatTricks} />
+        )}
 
         {/* Gold Flake pack + 2 loose cigarettes resting on rug beside player */}
         <img src="/goldflake.png" alt="" className="tbl-goldflake" draggable={false} />
