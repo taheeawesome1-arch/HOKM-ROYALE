@@ -711,26 +711,38 @@ function GameTable({
       <header className="game-hud">
         <div className="hud-scores">
           <div className="hud-team is-mine">
+            <span className="hud-corner-dot" aria-hidden="true" />
             <span className="hud-team-label">{isSpectator ? "A" : "US"}</span>
-            <span className="hud-team-score">{game.matchScore[myTeam]}</span>
+            <span className="hud-score-medallion">
+              <span className="hud-team-score">{game.matchScore[myTeam]}</span>
+            </span>
           </div>
 
           <div className="hud-center-info">
             {game.trumpSuit ? (
               <div className={`hud-trump ${SUIT_META[game.trumpSuit].cssClass}`}>
-                <span className="hud-trump-symbol">{SUIT_META[game.trumpSuit].symbol}</span>
+                <span className="hud-ornament" aria-hidden="true">◆</span>
+                <span className="hud-trump-gem">
+                  <span className="hud-trump-symbol">{SUIT_META[game.trumpSuit].symbol}</span>
+                </span>
                 <span className="hud-trump-text">HOKM</span>
+                <span className="hud-ornament" aria-hidden="true">◆</span>
               </div>
             ) : (
               <div className="hud-trump waiting">
+                <span className="hud-ornament" aria-hidden="true">◆</span>
                 <span className="hud-trump-text">NO TRUMP</span>
+                <span className="hud-ornament" aria-hidden="true">◆</span>
               </div>
             )}
           </div>
 
           <div className="hud-team is-opp">
+            <span className="hud-score-medallion">
+              <span className="hud-team-score">{game.matchScore[oppTeam]}</span>
+            </span>
             <span className="hud-team-label">{isSpectator ? "B" : "THEM"}</span>
-            <span className="hud-team-score">{game.matchScore[oppTeam]}</span>
+            <span className="hud-corner-dot" aria-hidden="true" />
           </div>
         </div>
 
@@ -746,7 +758,14 @@ function GameTable({
             onClick={handleCopyCode}
             title="Tap to copy room code"
           >
-            {copiedCode ? "✓ COPIED" : `#${room.code}`}
+            {copiedCode ? (
+              "✓ COPIED"
+            ) : (
+              <>
+                <span className="code-hash">#</span>
+                {room.code}
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -755,7 +774,47 @@ function GameTable({
             title={muted ? "Unmute sound effects" : "Mute sound effects"}
             aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
           >
-            {muted ? "🔇" : "🔊"}
+            {muted ? (
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polygon
+                  points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"
+                  fill="currentColor"
+                  fillOpacity="0.22"
+                />
+                <line x1="22" y1="9" x2="16" y2="15" />
+                <line x1="16" y1="9" x2="22" y2="15" />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polygon
+                  points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"
+                  fill="currentColor"
+                  fillOpacity="0.24"
+                />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+            )}
           </button>
           <button
             type="button"
@@ -794,7 +853,14 @@ function GameTable({
             title="Tap to copy room code"
             aria-label={`Copy room code ${room.code}`}
           >
-            {copiedCode ? "✓ COPIED" : `#${room.code}`}
+            {copiedCode ? (
+              "✓ COPIED"
+            ) : (
+              <>
+                <span className="code-hash">#</span>
+                {room.code}
+              </>
+            )}
           </button>
 
           <div className="felt-shamseh" aria-hidden="true">

@@ -25,7 +25,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* HUD BAR — SINGLE CLEAN LINE */
+/* =========================================================
+   ROYAL TOP SCOREBOARD BAR — MATCHES #ROOMCODE HEIRLOOM STYLE
+   ========================================================= */
 .game-hud {
   display: flex;
   align-items: center;
@@ -35,11 +37,16 @@
   width: 100%;
   margin: 0 auto;
   padding: 6px 10px;
-  border-radius: 14px;
-  background: rgba(7, 22, 16, 0.9);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(11, 32, 24, 0.9) 0%, rgba(4, 14, 10, 0.94) 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(218, 178, 72, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 185, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 8px 22px rgba(0, 0, 0, 0.48);
   flex-shrink: 0;
   flex-wrap: nowrap;
 }
@@ -47,42 +54,139 @@
 .hud-scores {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
+  min-width: 0;
 }
 
+/* US & THEM ROYAL NAMEPLATES */
 .hud-team {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  gap: 7px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(17, 46, 35, 0.95) 0%, rgba(5, 16, 12, 0.98) 100%);
+  border: 1px solid rgba(226, 188, 88, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 194, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 4px 12px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.hud-team::before {
+  content: "";
+  position: absolute;
+  inset: 1px 10px auto 10px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 241, 186, 0.45),
+    transparent
+  );
+  pointer-events: none;
 }
 
 .hud-team.is-mine {
-  border-color: rgba(56, 189, 248, 0.7);
-  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(74, 196, 250, 0.78);
+  background:
+    linear-gradient(180deg, rgba(12, 42, 50, 0.94) 0%, rgba(4, 15, 18, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.28),
+    inset 0 0 12px rgba(56, 189, 248, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.52);
 }
 
 .hud-team.is-opp {
-  border-color: rgba(245, 158, 11, 0.7);
-  background: rgba(245, 158, 11, 0.12);
+  padding: 4px 10px 4px 6px;
+  border-color: rgba(245, 178, 56, 0.8);
+  background:
+    linear-gradient(180deg, rgba(46, 31, 12, 0.94) 0%, rgba(16, 10, 4, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(253, 230, 138, 0.28),
+    inset 0 0 12px rgba(245, 158, 11, 0.15),
+    0 4px 14px rgba(0, 0, 0, 0.52);
+}
+
+/* JEWELED CORNER DIAMONDS */
+.hud-corner-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.hud-team.is-mine .hud-corner-dot {
+  background: linear-gradient(135deg, #e0f2fe 0%, #38bdf8 55%, #0284c7 100%);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.9);
+}
+
+.hud-team.is-opp .hud-corner-dot {
+  background: linear-gradient(135deg, #fef3c7 0%, #f59e0b 55%, #b45309 100%);
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.9);
 }
 
 .hud-team-label {
-  font-size: 0.68rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff5cf 0%, #edd078 58%, #bc902d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
+  line-height: 1;
+}
+
+.hud-team.is-mine .hud-team-label {
+  background: linear-gradient(180deg, #f0f9ff 0%, #bae6fd 52%, #67c5f4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* RECESSED GOLD SCORE MEDALLION */
+.hud-score-medallion {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 28%, rgba(44, 34, 14, 0.95), rgba(8, 12, 10, 0.98) 78%);
+  border: 1px solid rgba(244, 215, 123, 0.72);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.8),
+    0 1px 0 rgba(255, 240, 185, 0.25);
+  box-sizing: border-box;
+}
+
+.hud-team.is-mine .hud-score-medallion {
+  border-color: rgba(125, 211, 252, 0.75);
+}
+
+.hud-team.is-opp .hud-score-medallion {
+  border-color: rgba(251, 191, 36, 0.82);
 }
 
 .hud-team-score {
   font-family: "Cinzel", Georgia, serif;
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   font-weight: 800;
-  color: var(--gold-light);
+  background: linear-gradient(180deg, #fff8d6 0%, #f1cc68 54%, #b5831c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.95));
   line-height: 1;
 }
 
@@ -91,33 +195,130 @@
   align-items: center;
 }
 
+/* CENTERPIECE HOKM CREST */
 .hud-trump {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  gap: 6px;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(212, 175, 55, 0.65);
-  background: rgba(212, 175, 55, 0.18);
+  border: 1.5px solid rgba(244, 215, 123, 0.92);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.34), rgba(8, 22, 17, 0.98) 72%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 196, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.75),
+    0 0 14px rgba(212, 175, 55, 0.28),
+    0 4px 14px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
   white-space: nowrap;
 }
 
-.hud-trump.waiting { opacity: 0.65; }
-.hud-trump-symbol { font-size: 1.1rem; line-height: 1; }
-.hud-trump-text { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; color: var(--gold-light); }
+.hud-trump::before {
+  content: "";
+  position: absolute;
+  inset: 1px 14px auto 14px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 245, 200, 0.68),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.hud-trump.waiting {
+  opacity: 0.78;
+  padding: 5px 12px;
+  border-color: rgba(212, 175, 55, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 196, 0.24),
+    0 4px 12px rgba(0, 0, 0, 0.48);
+}
+
+.hud-ornament {
+  font-size: 0.48rem;
+  line-height: 1;
+  color: #f4d77b;
+  opacity: 0.85;
+  text-shadow: 0 0 6px rgba(244, 215, 123, 0.65);
+}
+
+/* DARK RECESSED SUIT JEWEL SOCKET */
+.hud-trump-gem {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #1c2422, #070b0a 80%);
+  border: 1px solid rgba(244, 215, 123, 0.68);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 0 8px rgba(244, 215, 123, 0.22);
+  flex-shrink: 0;
+}
+
+.hud-trump.suit-red .hud-trump-gem {
+  border-color: rgba(251, 113, 133, 0.78);
+  background: radial-gradient(circle at 35% 30%, #3d121d, #0f0407 82%);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 0 10px rgba(244, 63, 94, 0.35);
+}
+
+.hud-trump.suit-black .hud-trump-gem {
+  border-color: rgba(244, 215, 123, 0.78);
+  background: radial-gradient(circle at 35% 30%, #24292b, #080a0b 82%);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 0 9px rgba(248, 250, 252, 0.2);
+}
+
+.hud-trump-symbol {
+  font-size: 0.98rem;
+  line-height: 1;
+}
+
+.hud-trump.suit-red .hud-trump-symbol {
+  color: #ff6b81;
+  filter: drop-shadow(0 0 5px rgba(251, 113, 133, 0.7));
+}
+
+.hud-trump.suit-black .hud-trump-symbol {
+  color: #f8fafc;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.45));
+}
+
+.hud-trump-text {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #fff9d8 0%, #f1cc68 52%, #b5831c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.95));
+  line-height: 1;
+}
 
 .hud-spectator-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: 999px;
-  font-size: 0.64rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: #bae6fd;
   background: rgba(56, 189, 248, 0.18);
-  border: 1px solid rgba(56, 189, 248, 0.5);
+  border: 1px solid rgba(56, 189, 248, 0.55);
   white-space: nowrap;
 }
 
@@ -127,22 +328,33 @@
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
+/* SHARED #ROOMCODE ROYAL EMBOSSING */
 .hud-room-code {
   font-family: "Cinzel", Georgia, serif;
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--gold-light);
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(212, 175, 55, 0.12);
-  border: 1px solid rgba(212, 175, 55, 0.45);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #f6dc84;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(16, 40, 30, 0.94), rgba(5, 16, 12, 0.97));
+  border: 1px solid rgba(232, 194, 88, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 185, 0.28),
+    0 4px 12px rgba(0, 0, 0, 0.5);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.code-hash {
+  color: #fde68a;
+  margin-right: 1px;
+  opacity: 0.95;
+  text-shadow: 0 0 6px rgba(244, 215, 123, 0.55);
 }
 
 .mobile-room-code {
@@ -150,19 +362,33 @@
 }
 
 .hud-btn {
-  padding: 5px 8px;
-  border-radius: 9px;
-  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.68rem;
   font-weight: 700;
-  color: var(--text-main);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  letter-spacing: 0.06em;
+  color: #f4e6be;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(10, 26, 20, 0.85));
+  border: 1px solid rgba(218, 178, 72, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 194, 0.22),
+    0 3px 10px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hud-btn:active {
+  transform: scale(0.95);
 }
 
 .hud-btn.danger {
   color: #fecaca;
-  border-color: rgba(239, 68, 68, 0.5);
-  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.58);
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.24), rgba(69, 10, 10, 0.72));
 }
 
 /* ARENA & TRANSPARENT TABLE OVER FULL-SCREEN RUG */
@@ -826,8 +1052,16 @@
 .h-pts { color: var(--gold-light); font-weight: 800; }
 
 /* MUTE BUTTON */
-.mute-btn { min-width: 36px; }
-.mute-btn.is-muted { opacity: 0.65; color: var(--text-muted); }
+.mute-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
+  color: #f4d77b;
+}
+.mute-btn.is-muted {
+  opacity: 0.65;
+  color: #9ca3af;
+}
 
 /* SHUFFLE STAGE */
 .shuffle-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 24px; border-radius: 18px; background: rgba(5, 18, 13, 0.9); border: 1px solid rgba(212, 175, 55, 0.45); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65); }
@@ -863,16 +1097,18 @@
     top: 8px;
     right: 6px;
     z-index: 25;
-    padding: 4px 8px;
+    padding: 4px 10px;
     border-radius: 999px;
     font-family: "Cinzel", Georgia, serif;
-    font-size: 0.66rem;
+    font-size: 0.68rem;
     font-weight: 800;
-    letter-spacing: 0.06em;
-    color: var(--gold-light);
-    background: rgba(6, 18, 14, 0.9);
-    border: 1px solid rgba(212, 175, 55, 0.6);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    letter-spacing: 0.09em;
+    color: #f6dc84;
+    background: linear-gradient(180deg, rgba(16, 40, 30, 0.94), rgba(5, 16, 12, 0.97));
+    border: 1px solid rgba(232, 194, 88, 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 185, 0.3),
+      0 4px 14px rgba(0, 0, 0, 0.58);
     cursor: pointer;
     white-space: nowrap;
   }
@@ -882,16 +1118,61 @@
   }
 
   .game-hud {
-    padding: 5px 8px;
+    padding: 5px 6px;
+    gap: 4px;
+    border-radius: 14px;
+  }
+  .hud-scores { gap: 4px; }
+  .hud-actions { gap: 4px; }
+
+  .hud-team {
+    padding: 3px 5px 3px 7px;
     gap: 4px;
   }
-  .hud-team { padding: 3px 7px; gap: 4px; }
-  .hud-team-label { font-size: 0.62rem; }
-  .hud-team-score { font-size: 1.05rem; }
-  .hud-trump { padding: 3px 7px; }
-  .hud-trump-symbol { font-size: 1rem; }
-  .hud-trump-text { font-size: 0.62rem; }
-  .hud-btn { padding: 4px 7px; font-size: 0.68rem; }
+  .hud-team.is-opp {
+    padding: 3px 7px 3px 5px;
+  }
+  .hud-corner-dot {
+    width: 5px;
+    height: 5px;
+  }
+  .hud-team-label {
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+  }
+  .hud-score-medallion {
+    min-width: 21px;
+    height: 21px;
+    padding: 0 4px;
+  }
+  .hud-team-score { font-size: 0.9rem; }
+
+  .hud-trump {
+    padding: 3px 7px;
+    gap: 4px;
+  }
+  .hud-trump.waiting { padding: 4px 8px; }
+  .hud-ornament { font-size: 0.38rem; }
+  .hud-trump-gem {
+    width: 20px;
+    height: 20px;
+  }
+  .hud-trump-symbol { font-size: 0.84rem; }
+  .hud-trump-text {
+    font-size: 0.6rem;
+    letter-spacing: 0.09em;
+  }
+
+  .hud-btn {
+    padding: 4px 8px;
+    font-size: 0.62rem;
+    letter-spacing: 0.05em;
+  }
+  .mute-btn {
+    min-width: 26px;
+    height: 24px;
+    padding: 0 5px;
+  }
 
   /* FIXED 3-COLUMN GRID: Left (82px) | Center (remaining) | Right (82px) */
   .felt-table {
@@ -1043,4 +1324,20 @@
   }
   .matchstick { width: 4px; height: 20px; }
   .matchstick::before { width: 6px; height: 7px; top: -4px; left: -1px; }
+}
+
+/* EXTRA SAFETY FOR COMPACT PHONES (≤ 390px) */
+@media (max-width: 390px) {
+  .hud-team { padding: 2px 4px 2px 6px; gap: 3px; }
+  .hud-team.is-opp { padding: 2px 6px 2px 4px; }
+  .hud-team-label { font-size: 0.54rem; letter-spacing: 0.05em; }
+  .hud-score-medallion { min-width: 19px; height: 19px; padding: 0 3px; }
+  .hud-team-score { font-size: 0.84rem; }
+  .hud-trump { padding: 3px 6px; gap: 3px; }
+  .hud-trump.waiting .hud-ornament { display: none; }
+  .hud-trump-gem { width: 18px; height: 18px; }
+  .hud-trump-symbol { font-size: 0.78rem; }
+  .hud-trump-text { font-size: 0.56rem; letter-spacing: 0.06em; }
+  .hud-btn { padding: 3px 6px; font-size: 0.58rem; }
+  .mute-btn { min-width: 24px; height: 22px; padding: 0 4px; }
 }
