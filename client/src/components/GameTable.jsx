@@ -46,6 +46,20 @@ const CONFETTI_PIECES = Array.from({ length: 36 }, (_, i) => ({
 // Speed of sequential one-by-one dealing (higher = more suspense!)
 const DEAL_STEP_MS = 320;
 
+// Deterministic natural rug angle & tiny position jitter from card ID
+function getNaturalCardJitter(cardId) {
+  let hash = 0;
+  const str = String(cardId || "card");
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) | 0;
+  }
+  const abs = Math.abs(hash);
+  const rot = (abs % 19) - 9; // -9deg to +9deg
+  const dx = ((abs >> 3) % 13) - 6; // -6px to +6px
+  const dy = ((abs >> 6) % 11) - 5; // -5px to +5px
+  return { rot, dx, dy };
+}
+
 function Matchsticks({ count }) {
   if (!count || count <= 0) return null;
   const shown = Math.min(count, 13);
@@ -83,6 +97,7 @@ function GameTable({
   const [isDealing, setIsDealing] = useState(false);
   const [isGathering, setIsGathering] = useState(false);
   const [sweepTarget, setSweepTarget] = useState(null);
+  const [cardDrops, setCardDrops] = useState({});
 
   const dragRef = useRef(null);
   const mountedRef = useRef(false);
@@ -144,6 +159,13 @@ function GameTable({
     const alreadyOnServer = game.currentTrick.some((p) => p.card.id === pendingPlay.card.id);
     return alreadyOnServer ? game.currentTrick : [...game.currentTrick, pendingPlay];
   })();
+
+  // Clear natural drop overrides when a new trick begins
+  useEffect(() => {
+    if (game.currentTrick.length === 0 && !pendingPlay) {
+      setCardDrops({});
+    }
+  }, [game.currentTrick.length, pendingPlay]);
 
   // Unlock browser audio on first tap/click anywhere (iOS + Android)
   useEffect(() => {
@@ -391,7 +413,6 @@ function GameTable({
     game.currentTurnSeat === bottomSeat;
   const isHakem = !isSpectator && game.hakemSeat === bottomSeat;
   const hakemPlayer = getPlayer(game.hakemSeat);
-  const currentTurnPlayer = getPlayer(game.currentTurnSeat);
   const aceDrawFinished =
     game.phase === "ace_draw" &&
     game.aceDraw.length > 0 &&
@@ -418,8 +439,18 @@ function GameTable({
     };
   }
 
-  function triggerPlay(card) {
-    if (!isMyTurn || !legalSet.has(card.id) || pendingPlay) return;
+  function triggerPlay(card, dropMeta) {
+    if (!isMyTurn || pendingPlay) return;
+    // Enforce rules silently: if card isn't legal, don't drop it on the mat
+    if (!legalSet.has(card.id)) return;
+
+    if (dropMeta) {
+      setCardDrops((prev) => ({
+        ...prev,
+        [card.id]: dropMeta,
+      }));
+    }
+
     soundEngine.unlock();
     soundEngine.playCardPlace();
     setPendingPlay({ seat: bottomSeat, card });
@@ -427,7 +458,7 @@ function GameTable({
   }
 
   function handleCardPointerDown(e, card) {
-    if (!isMyTurn || !legalSet.has(card.id) || pendingPlay || dragRef.current) return;
+    if (!isMyTurn || pendingPlay || dragRef.current) return;
     soundEngine.unlock();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const start = {
@@ -455,12 +486,16 @@ function GameTable({
 
   function handleCardPointerUp(e) {
     if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
-    const { card, dy } = dragRef.current;
+    const { card, dx, dy } = dragRef.current;
     dragRef.current = null;
     setDragState(null);
 
     if (dy < -36) {
-      triggerPlay(card);
+      // Keep natural slight tilt and horizontal offset from your toss
+      const naturalRot = Math.max(-18, Math.min(18, dx * 0.1));
+      const naturalX = Math.max(-24, Math.min(24, dx * 0.25));
+      const naturalY = Math.max(-14, Math.min(14, (dy + 120) * 0.12));
+      triggerPlay(card, { rot: naturalRot, dx: naturalX, dy: naturalY });
     }
   }
 
@@ -720,11 +755,18 @@ function GameTable({
                   {displayedTrick.map((play, idx) => {
                     const pos = getSeatPosition(play.seat);
                     const isWinner = winningPlayCardId === play.card.id;
+                    const drop = cardDrops[play.card.id] || getNaturalCardJitter(play.card.id);
+
                     return (
                       <div
                         key={play.card.id}
                         className={`trick-card-slot trick-from-${pos} ${isWinner ? "is-winner" : ""}`}
-                        style={{ zIndex: isWinner ? 10 : idx + 1 }}
+                        style={{
+                          zIndex: isWinner ? 10 : idx + 1,
+                          "--drop-x": `${drop.dx}px`,
+                          "--drop-y": `${drop.dy}px`,
+                          "--drop-rot": `${drop.rot}deg`,
+                        }}
                       >
                         <PlayingCard card={play.card} size="md" winning={isWinner} />
                       </div>
@@ -743,22 +785,9 @@ function GameTable({
           </div>
         </div>
 
-        {/* TURN INDICATOR STRIP */}
-        {game.phase === "playing" && !game.resolvingTrick && (
-          <div className={`turn-banner ${isMyTurn ? "my-turn" : ""}`}>
-            {isSpectator
-              ? `Spectating — ${currentTurnPlayer.name}'s turn`
-              : isDealing
-                ? "Dealing cards..."
-                : isMyTurn
-                  ? "Your turn — swipe a glowing card up!"
-                  : `Waiting for ${currentTurnPlayer.name}...`}
-          </div>
-        )}
-
         {error && <p className="game-error">{error}</p>}
 
-        {/* MY HAND AT THE BOTTOM (HIDDEN FOR SPECTATORS) */}
+        {/* MY HAND AT THE BOTTOM (ALL CARDS LOOK NATURAL — NO DIMMING / NO HINTS) */}
         {!isSpectator && game.phase !== "ace_draw" && (
           <section className="my-hand-dock" aria-label="Your cards">
             <button
@@ -775,8 +804,6 @@ function GameTable({
                 const count = visibleHand.length;
                 const center = (count - 1) / 2;
                 const offset = idx - center;
-                const isLegal = isMyTurn && legalSet.has(card.id) && !pendingPlay;
-                const isDimmed = isMyTurn && !isLegal;
                 const isDragging = dragState?.card?.id === card.id;
                 const isJustDealt = newestDealtId === card.id;
                 const hideCardFace = game.phase === "choosing_trump" && !isHakem;
@@ -786,7 +813,7 @@ function GameTable({
 
                 const transform = isDragging
                   ? `translate(${dragState.dx}px, ${dragState.dy - 18}px) rotate(${
-                      dragState.dx * 0.06
+                      dragState.dx * 0.08
                     }deg) scale(1.06)`
                   : `translateY(${arcY}px) rotate(${angle}deg)`;
 
@@ -804,8 +831,8 @@ function GameTable({
                       card={card}
                       faceDown={hideCardFace}
                       size="lg"
-                      playable={isLegal}
-                      dimmed={isDimmed}
+                      playable={isMyTurn && !pendingPlay}
+                      dimmed={false}
                       className={isJustDealt ? "is-dealing" : ""}
                       onPointerDown={(e) => handleCardPointerDown(e, card)}
                       onPointerMove={handleCardPointerMove}

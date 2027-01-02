@@ -542,7 +542,7 @@
 .waiting-hakem h3 { font-family: "Cinzel", Georgia, serif; color: var(--gold-light); margin-bottom: 6px; font-size: 0.94rem; }
 .waiting-hakem p { font-size: 0.78rem; color: var(--text-muted); }
 
-/* TRICK PLAY ZONE */
+/* TRICK PLAY ZONE — REALISTIC NATURAL CARD ANGLES ON RUG */
 .trick-zone {
   position: relative;
   width: clamp(230px, 68vw, 320px);
@@ -551,21 +551,56 @@
   place-items: center;
 }
 
-.trick-card-slot { position: absolute; }
-.trick-from-bottom { bottom: 2px; left: 50%; transform: translateX(-50%); animation: flyFromBottom 0.14s ease-out; }
-.trick-from-top { top: 2px; left: 50%; transform: translateX(-50%); animation: flyFromTop 0.16s ease-out; }
-.trick-from-left { left: 6px; top: 50%; transform: translateY(-50%) rotate(-8deg); animation: flyFromLeft 0.16s ease-out; }
-.trick-from-right { right: 6px; top: 50%; transform: translateY(-50%) rotate(8deg); animation: flyFromRight 0.16s ease-out; }
+.trick-card-slot {
+  position: absolute;
+}
+
+.trick-from-bottom {
+  bottom: 8px;
+  left: 50%;
+  transform: translate(calc(-50% + var(--drop-x, 0px)), var(--drop-y, 0px)) rotate(var(--drop-rot, 0deg));
+  animation: dropFromBottom 0.16s ease-out;
+}
+.trick-from-top {
+  top: 8px;
+  left: 50%;
+  transform: translate(calc(-50% + var(--drop-x, 0px)), var(--drop-y, 0px)) rotate(var(--drop-rot, 0deg));
+  animation: dropFromTop 0.18s ease-out;
+}
+.trick-from-left {
+  left: 10px;
+  top: 50%;
+  transform: translate(var(--drop-x, 0px), calc(-50% + var(--drop-y, 0px))) rotate(var(--drop-rot, -7deg));
+  animation: dropFromLeft 0.18s ease-out;
+}
+.trick-from-right {
+  right: 10px;
+  top: 50%;
+  transform: translate(var(--drop-x, 0px), calc(-50% + var(--drop-y, 0px))) rotate(var(--drop-rot, 7deg));
+  animation: dropFromRight 0.18s ease-out;
+}
 
 .trick-card-slot.is-winner {
   z-index: 10;
   filter: drop-shadow(0 0 20px rgba(244, 215, 123, 0.95));
 }
 
-@keyframes flyFromBottom { from { transform: translate(-50%, 32px) scale(0.92); opacity: 0.75; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
-@keyframes flyFromTop { from { transform: translate(-50%, -32px) scale(0.92); opacity: 0.75; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
-@keyframes flyFromLeft { from { transform: translate(-32px, -50%) rotate(-14deg) scale(0.92); opacity: 0.75; } to { transform: translate(0, -50%) rotate(-8deg) scale(1); opacity: 1; } }
-@keyframes flyFromRight { from { transform: translate(32px, -50%) rotate(14deg) scale(0.92); opacity: 0.75; } to { transform: translate(0, -50%) rotate(8deg) scale(1); opacity: 1; } }
+@keyframes dropFromBottom {
+  from { transform: translate(calc(-50% + var(--drop-x, 0px)), calc(28px + var(--drop-y, 0px))) rotate(var(--drop-rot, 0deg)) scale(0.95); opacity: 0.85; }
+  to { transform: translate(calc(-50% + var(--drop-x, 0px)), var(--drop-y, 0px)) rotate(var(--drop-rot, 0deg)) scale(1); opacity: 1; }
+}
+@keyframes dropFromTop {
+  from { transform: translate(calc(-50% + var(--drop-x, 0px)), calc(-28px + var(--drop-y, 0px))) rotate(var(--drop-rot, 0deg)) scale(0.95); opacity: 0.85; }
+  to { transform: translate(calc(-50% + var(--drop-x, 0px)), var(--drop-y, 0px)) rotate(var(--drop-rot, 0deg)) scale(1); opacity: 1; }
+}
+@keyframes dropFromLeft {
+  from { transform: translate(calc(-28px + var(--drop-x, 0px)), calc(-50% + var(--drop-y, 0px))) rotate(var(--drop-rot, -7deg)) scale(0.95); opacity: 0.85; }
+  to { transform: translate(var(--drop-x, 0px), calc(-50% + var(--drop-y, 0px))) rotate(var(--drop-rot, -7deg)) scale(1); opacity: 1; }
+}
+@keyframes dropFromRight {
+  from { transform: translate(calc(28px + var(--drop-x, 0px)), calc(-50% + var(--drop-y, 0px))) rotate(var(--drop-rot, 7deg)) scale(0.95); opacity: 0.85; }
+  to { transform: translate(var(--drop-x, 0px), calc(-50% + var(--drop-y, 0px))) rotate(var(--drop-rot, 7deg)) scale(1); opacity: 1; }
+}
 
 .trick-winner-banner {
   position: absolute;
@@ -605,7 +640,7 @@
 .trick-cards-group { position: absolute; inset: 0; }
 .trick-cards-group.is-gathering .trick-card-slot {
   top: 50% !important; left: 50% !important; right: auto !important; bottom: auto !important;
-  transform: translate(-50%, -50%) rotate(0deg) !important;
+  transform: translate(-50%, -50%) rotate(var(--drop-rot, 0deg)) !important;
   transition: top 0.28s ease, left 0.28s ease, transform 0.28s ease;
 }
 
@@ -628,25 +663,6 @@
 
 @keyframes burstPop { from { transform: scale(0.55); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes burstFade { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
-
-/* TURN STRIP */
-.turn-banner {
-  padding: 6px 16px;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  background: rgba(5, 16, 12, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  flex-shrink: 0;
-  text-align: center;
-}
-
-.turn-banner.my-turn {
-  color: #161104;
-  background: linear-gradient(135deg, var(--gold-light), var(--gold));
-  box-shadow: 0 0 22px rgba(212, 175, 55, 0.5);
-}
 
 .game-error { color: #fecaca; font-size: 0.84rem; font-weight: 600; text-align: center; }
 
@@ -674,8 +690,7 @@
 .card-lg { width: clamp(86px, 23vw, 122px); height: clamp(120px, 32.2vw, 171px); }
 
 .playing-card.is-playable { cursor: grab; }
-.playing-card.is-playable:hover { box-shadow: 0 14px 28px rgba(244, 215, 123, 0.55); }
-.playing-card.is-dimmed { filter: brightness(0.58) saturate(0.75); cursor: not-allowed; }
+.playing-card.is-playable:hover { box-shadow: 0 14px 28px rgba(244, 215, 123, 0.45); }
 .playing-card.is-winning { box-shadow: 0 0 28px rgba(244, 215, 123, 0.95); }
 
 /* MY HAND DOCK + ONE-TAP SORT ARROW */
